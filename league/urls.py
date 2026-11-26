@@ -50,5 +50,6 @@ urlpatterns = [
     path("s/<str:token>/standings/", standings_views.share_standings, name="share_standings"),
     path("s/<str:token>/teams/", standings_views.share_teams, name="share_teams"),
     path("tonight/", event_views.tonight, name="tonight"),
+    path("me/standings/", standings_views.my_standings, name="my_standings"),
     path("me/", views.my_games, name="my_games"),
 ]

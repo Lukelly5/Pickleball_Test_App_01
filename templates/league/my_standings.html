@@ -1,0 +1,17 @@
+{% extends "base_app.html" %}
+{% block title %}Standings{% endblock %}
+{% block page_title %}Standings{% endblock %}
+{% block content %}
+{% if entries %}
+<div class="grid gap-3 md:grid-cols-2">
+  {% for entry in entries %}
+  <div class="card px-4 py-4">
+    <h2 class="font-display text-lg font-bold text-ink"><a href="{% url 'event_standings' entry.event.pk %}" class="hover:underline">{{ entry.event.name }}</a></h2>
+    <p class="mt-1 text-sm text-muted-foreground">{{ entry.flight_names }}</p>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{% include "components/empty_state.html" with icon="chart-column" message="You're not on any teams yet." only %}
+{% endif %}
+{% endblock %}

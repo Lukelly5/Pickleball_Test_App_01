@@ -4,12 +4,13 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from accounts.roles import player_for
 
 from .event_views import (
     _frame,
@@ -21,7 +22,7 @@ from .event_views import (
     shared_event,
 )
 from .filters import filter_options, read_filters
-from .models import Team
+from .models import Event, Team
 from .standings import has_scores, standings
 from .team_edits import TeamEditRefused, remaining_games, withdraw_team
 from .teams_page import teams_page
@@ -115,3 +116,39 @@ def share_standings(request, token: str):
 def share_teams(request, token: str):
     event = shared_event(token)
     return _noindex(render_teams(request, event, token=token))
+
+
+@login_required
+def my_standings(request):
+    """The player's Standings tab: straight to the event when there is one, else a picker."""
+    player = player_for(request.user)
+    teams = []
+    if player is not None:
+        teams = (
+            Team.objects.filter(
+                members__player=player,
+                flight__division__event__organization=request.user.organization,
+                flight__division__event__status__in=(
+                    Event.Status.PUBLISHED,
+                    Event.Status.COMPLETED,
+                ),
+            )
+            .select_related("flight__division__event")
+            .order_by("flight__division__event__name", "flight__division__event_id", "flight_id")
+            .distinct()
+        )
+    by_event: dict[int, dict] = {}
+    for team in teams:
+        event = team.flight.division.event
+        entry = by_event.setdefault(event.pk, {"event": event, "flights": []})
+        entry["flights"].append(team.flight)
+    entries = list(by_event.values())
+    if len(entries) == 1:
+        entry = entries[0]
+        url = reverse("event_standings", args=[entry["event"].pk])
+        if len(entry["flights"]) == 1:
+            url += "?" + urlencode({"flight": entry["flights"][0].pk})
+        return redirect(url)
+    for entry in entries:
+        entry["flight_names"] = ", ".join(f.name for f in entry["flights"])
+    return render(request, "league/my_standings.html", {"entries": entries})
