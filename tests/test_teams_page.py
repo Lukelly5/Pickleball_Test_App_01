@@ -63,27 +63,31 @@ def test_account_status():
     other = add_player(org, "O", "o@example.com")
     assert account_status(other, True) == "invited"
     assert account_status(other, False) == "not_invited"
-    Invite.objects.create(
-        organization=org, email="o@example.com", role="player", player=other,
-        expires_at=now - timedelta(days=1),
-    )
-    assert account_status(other, False) == "not_invited"
+
+
+def _status(html, player_name):
+    items = [x.split("</li>")[0] for x in html.split("<li")[1:]]
+    line = [x for x in items if player_name in x][0]
+    return line.split('data-status="')[1].split('"')[0]
 
 
 def test_open_invite_rules_via_page(client, league):
     now = timezone.now()
-    team = kings(league)
-    p1, p2 = [m.player for m in team.members.all()]
-    Invite.objects.create(
-        organization=league.organization, email="a@x.com", role="player", player=p1,
-        expires_at=now + timedelta(days=3),
-    )
-    Invite.objects.create(
-        organization=league.organization, email="b@x.com", role="player", player=p2,
-        expires_at=now + timedelta(days=3), accepted_at=now,
-    )
+    org = league.organization
+    kp = [m.player for m in kings(league).members.order_by("pk")]
+    sp = [m.player for m in Team.objects.get(name="Smashers").members.order_by("pk")]
+    for player, kwargs in (
+        (kp[0], {"expires_at": now + timedelta(days=3)}),
+        (kp[1], {"expires_at": now + timedelta(days=3), "accepted_at": now}),
+        (sp[0], {"expires_at": now - timedelta(days=1)}),
+    ):
+        Invite.objects.create(
+            organization=org, email=f"{player.pk}@x.com", role="player", player=player, **kwargs
+        )
     html = client.get(url(league)).content.decode()
-    assert "Invited" in html and "Not invited" in html
+    assert _status(html, kp[0].name) == "invited"
+    assert _status(html, kp[1].name) == "not_invited"
+    assert _status(html, sp[0].name) == "not_invited"
 
 
 def test_admin_sees_badges_and_actions(client, league):
@@ -133,7 +137,9 @@ def test_forfeit_result_shows_f(client, league):
     m.forfeited_by, m.winner, m.status = m.team_b, m.team_a, Match.Status.FINAL
     m.save()
     html = client.get(url(league)).content.decode()
-    assert "Wk2" in html and ">F<" in html.replace(" ", "").replace("\n", "") or "F " in html
+    assert "Wk2" in html
+    assert "<span data-forfeit>F</span>" in html
+    assert html.count("data-forfeit") == 2  # both teams list the forfeit
 
 
 def test_team_without_players(client, league):
