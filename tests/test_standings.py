@@ -129,14 +129,16 @@ def test_gp_zero_last_and_dash(league):
 
 def test_order_pct_then_diff(league):
     event, flight, t = league
-    # Dinkers 2-1 (diff +2), Smashers 1-1 (diff +18): higher pct wins despite lower diff
+    # Dinkers 2-1 with diff +2; Smashers 1-1 with diff +9. Pct outranks diff.
     final(match(event, flight, t["Dinkers"], t["Lobsters"], 1), (11, 9))
-    final(match(event, flight, t["Dinkers"], t["Kings"], 1, 2), (11, 9))
+    final(match(event, flight, t["Dinkers"], t["Kings"], 1), (11, 9))
     final(match(event, flight, t["Lobsters"], t["Dinkers"], 2), (11, 9))
-    final(match(event, flight, t["Smashers"], t["Kings"], 2, 2), (11, 0))
-    final(match(event, flight, t["Kings"], t["Smashers"], 1, 3), (11, 0))
-    order = names(table(event, today=LATER))
-    assert order.index("Dinkers") < order.index("Smashers")
+    final(match(event, flight, t["Smashers"], t["Kings"], 2), (11, 0))
+    final(match(event, flight, t["Kings"], t["Smashers"], 3), (11, 9))
+    rows = by_name(table(event, today=LATER))
+    assert (rows["Dinkers"].w, rows["Dinkers"].l, rows["Dinkers"].diff) == (2, 1, 2)
+    assert (rows["Smashers"].w, rows["Smashers"].l, rows["Smashers"].diff) == (1, 1, 9)
+    assert names(table(event, today=LATER))[:2] == ["Dinkers", "Smashers"]
 
 
 def test_equal_pct_higher_diff_first(league):
@@ -161,10 +163,37 @@ def test_head_to_head_breaks_tie(league):
 
 def test_head_to_head_skipped_when_a_team_never_met(league):
     event, flight, t = league
-    final(match(event, flight, t["Lobsters"], t["Kings"], 1), (11, 9))
-    final(match(event, flight, t["Smashers"], t["Dinkers"], 1, 2), (11, 9))
-    # Smashers and Lobsters: 1-0, +2, never met -> by name (Lobsters before Smashers)
-    assert names(table(event))[:2] == ["Lobsters", "Smashers"]
+    aces = add_team(flight, "Aces")
+    # Smashers, Dinkers and Kings are all 1-1 with diff 0. Smashers beat Dinkers, but
+    # Kings met neither, so the run orders by name; head-to-head would put Smashers first.
+    final(match(event, flight, t["Smashers"], t["Dinkers"]), (11, 9))
+    final(match(event, flight, t["Lobsters"], t["Smashers"]), (11, 9))
+    final(match(event, flight, t["Dinkers"], aces), (11, 9))
+    final(match(event, flight, t["Kings"], aces), (11, 9))
+    final(match(event, flight, aces, t["Kings"]), (11, 9))
+    rows = by_name(table(event))
+    assert all((rows[n].w, rows[n].l, rows[n].diff) == (1, 1, 0) for n in ("Smashers", "Dinkers", "Kings"))
+    assert names(table(event)) == ["Lobsters", "Dinkers", "Kings", "Smashers", "Aces"]
+
+
+def test_head_to_head_orders_run_when_every_team_met(league):
+    event, flight, t = league
+    kings, aces = t["Kings"], add_team(flight, "Aces")
+    s, d, lo = t["Smashers"], t["Dinkers"], t["Lobsters"]
+    # Smashers, Dinkers, Lobsters are all 2-2 with diff 0 and all played each other:
+    # Smashers beat both, Dinkers beat Lobsters. Name order would be D, L, S.
+    final(match(event, flight, s, d), (11, 9))
+    final(match(event, flight, s, lo), (11, 9))
+    final(match(event, flight, d, lo), (11, 9))
+    final(match(event, flight, kings, s), (11, 9))
+    final(match(event, flight, aces, s), (11, 9))
+    final(match(event, flight, lo, kings), (11, 9))
+    final(match(event, flight, lo, aces), (11, 9))
+    final(match(event, flight, d, kings), (11, 9))
+    final(match(event, flight, aces, d), (11, 9))
+    rows = by_name(table(event))
+    assert all((rows[n].w, rows[n].l, rows[n].diff) == (2, 2, 0) for n in ("Smashers", "Dinkers", "Lobsters"))
+    assert names(table(event)) == ["Aces", "Smashers", "Dinkers", "Lobsters", "Kings"]
 
 
 def test_name_last_tiebreak(league):
