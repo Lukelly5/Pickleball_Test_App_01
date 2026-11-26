@@ -135,14 +135,6 @@ def test_history_restore_full_page(client, league):
     assert "<html" in r.content.decode()
 
 
-def test_stub_tabs(client, league):
-    for tab in ("teams",):
-        html = client.get(url(league, tab)).content.decode()
-        assert "Coming soon" in html
-        link = html.split(f'href="/events/{league.pk}/{tab}/"')[1].split(">")[0]
-        assert 'aria-current="page"' in link
-
-
 def test_completed_event_visible(client, league):
     Event.objects.filter(pk=league.pk).update(status=Event.Status.COMPLETED)
     r = client.get(url(league))

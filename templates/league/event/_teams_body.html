@@ -1,0 +1,70 @@
+<div class="flex justify-end">
+  {% include "league/event/_filters.html" with url=url divisions=divisions flights=flights division=division flight=flight only %}
+</div>
+{% for ft in flight_teams %}
+<section class="mt-4" aria-label="{{ ft.flight_name }}">
+  <h2 class="text-lg font-extrabold text-ink">{{ ft.flight_name }}</h2>
+  <div class="mt-2 grid gap-3 md:grid-cols-2">
+    {% for team in ft.teams %}
+    <div class="grid gap-2">
+      {% if confirm_team and confirm_team.pk == team.team_id %}
+      <div role="alert" class="grid gap-3 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn">
+        <p>Mark {{ team.name }} withdrawn? {% if confirm_remaining == 0 %}They have no games left to play.{% elif confirm_remaining == 1 %}Their 1 remaining game becomes a forfeit win for their opponents.{% else %}Their {{ confirm_remaining }} remaining games become forfeit wins for their opponents.{% endif %} Games already played stay as they are.</p>
+        <form method="post" action="{% url 'team_withdraw' event.pk team.team_id %}" class="flex flex-wrap gap-3">{% csrf_token %}
+          {% if division %}<input type="hidden" name="division" value="{{ division }}">{% endif %}
+          {% if flight %}<input type="hidden" name="flight" value="{{ flight }}">{% endif %}
+          <button type="submit" name="confirm" value="1" class="btn">Withdraw team</button>
+          <a href="{{ url }}{% if division or flight %}?{% if division %}division={{ division }}{% endif %}{% if division and flight %}&amp;{% endif %}{% if flight %}flight={{ flight }}{% endif %}{% endif %}" class="btn" data-variant="outline">Cancel</a>
+        </form>
+      </div>
+      {% endif %}
+      <article class="card grid gap-3 p-4 {% if team.withdrawn %}text-muted-foreground{% else %}text-ink{% endif %}" data-team>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="inline-flex flex-wrap items-center gap-2 text-base font-extrabold">{{ team.name }}
+            {% if team.withdrawn %}<span class="rounded-full bg-muted px-2 text-[11px] font-semibold text-muted-foreground">Withdrawn</span>{% endif %}
+          </h3>
+          <span class="text-sm font-semibold tabular-nums">{{ team.record }}</span>
+        </div>
+        {% if team.players %}
+        <ul class="grid gap-1 text-sm">
+          {% for p in team.players %}
+          <li class="flex flex-wrap items-center justify-between gap-2">{{ p.name }}
+            {% if is_admin %}{% if p.account == "active" %}{% include "components/status_badge.html" with value="active" label="Active" only %}{% elif p.account == "invited" %}{% include "components/status_badge.html" with value="invited" label="Invited" only %}{% else %}{% include "components/status_badge.html" with value="not_invited" label="Not invited" only %}{% endif %}{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-muted-foreground">No players named</p>
+        {% endif %}
+        <details>
+          <summary class="cursor-pointer text-sm font-semibold">Results</summary>
+          {% if team.results %}
+          <ul class="mt-2 grid gap-1 text-sm tabular-nums">
+            {% for r in team.results %}
+            <li>Wk{{ r.week_no }} {% if r.won %}W{% else %}L{% endif %}
+              {% if r.forfeit %}<span data-forfeit>F</span>{% else %}{% for f, a in r.games %}{{ f }}–{{ a }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+              vs {{ r.opponent }}</li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="mt-2 text-sm text-muted-foreground">No results yet.</p>
+          {% endif %}
+        </details>
+        {% if is_admin and not team.withdrawn %}
+        <div class="flex flex-wrap gap-3">
+          <a href="{% url 'event_setup_step' event.pk 'teams' %}" class="btn" data-variant="outline">Edit</a>
+          {% if event.status == "published" %}
+          <form method="post" action="{% url 'team_withdraw' event.pk team.team_id %}">{% csrf_token %}
+            {% if division %}<input type="hidden" name="division" value="{{ division }}">{% endif %}
+            {% if flight %}<input type="hidden" name="flight" value="{{ flight }}">{% endif %}
+            <button type="submit" class="btn" data-variant="outline">Withdraw</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}

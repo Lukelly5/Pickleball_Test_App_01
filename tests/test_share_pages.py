@@ -67,13 +67,6 @@ def test_share_htmx_partial_noindex(client, event):
     assert r["X-Robots-Tag"] == "noindex"
 
 
-def test_share_stubs(client, event):
-    for tab in ("teams",):
-        r = get(client, event.share_token, tab)
-        assert r.status_code == 200 and "Coming soon" in r.content.decode()
-        assert r["X-Robots-Tag"] == "noindex"
-
-
 def test_bad_token_404(client, event):
     assert get(client, "nope").status_code == 404
 

@@ -39,7 +39,7 @@ After Generate, the schedule opens at `/events/<id>/preview/` (My Events links t
 
 ## Event page and share link
 
-Publishing opens the event page at `/events/<id>/schedule/`, with Schedule, Standings, Teams and Settings tabs (Standings and Teams are "Coming soon" for now).
+Publishing opens the event page at `/events/<id>/schedule/`, with Schedule, Standings, Teams and Settings tabs.
 
 - Schedule shows one week at a time as game cards, with week pills and Division and Flight filters. A card marks your own team with "You" and lists who is sitting out.
 - Tonight (`/tonight/`, or the Tonight button) shows tonight's games for every flight in a phone-first layout. When there are none, it names the next game night.

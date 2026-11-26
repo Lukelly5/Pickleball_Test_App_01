@@ -23,6 +23,11 @@ urlpatterns = [
     path("events/<int:pk>/schedule/", event_views.event_schedule, name="event_schedule"),
     path("events/<int:pk>/standings/", standings_views.event_standings, name="event_standings"),
     path("events/<int:pk>/teams/", standings_views.event_teams, name="event_teams"),
+    path(
+        "events/<int:pk>/teams/<int:team_pk>/withdraw/",
+        standings_views.team_withdraw,
+        name="team_withdraw",
+    ),
     path("events/<int:pk>/settings/", event_views.event_settings, name="event_settings"),
     path("events/<int:pk>/settings/share/reset/", event_views.event_share_reset, name="event_share_reset"),
     path("events/<int:pk>/matches/<int:match_pk>/score/", score_views.match_score, name="match_score"),

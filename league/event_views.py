@@ -117,11 +117,6 @@ def render_schedule(request, event, *, token: str | None = None):
     return _render(request, "league/event/page.html", "league/event/_schedule_body.html", context)
 
 
-def render_coming_soon(request, event, active: str, *, token: str | None = None):
-    context = {**_frame(request, event, active, token), "label": dict(TABS)[active]}
-    return _render(request, "league/event/coming_soon.html", None, context)
-
-
 @login_required
 def event_schedule(request, pk: int):
     event = member_event(request, pk)

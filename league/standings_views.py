@@ -1,8 +1,15 @@
 """Standings and Teams tabs of the event page and the share link."""
 
+from urllib.parse import urlencode
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from accounts.permissions import admin_required
 
 from .event_views import (
     _frame,
@@ -11,11 +18,13 @@ from .event_views import (
     _render,
     draft_guard,
     member_event,
-    render_coming_soon,
     shared_event,
 )
 from .filters import filter_options, read_filters
+from .models import Team
 from .standings import has_scores, standings
+from .team_edits import TeamEditRefused, remaining_games, withdraw_team
+from .teams_page import teams_page
 
 
 def render_standings(request, event, *, token: str | None = None):
@@ -48,10 +57,54 @@ def event_standings(request, pk: int):
     return draft_guard(request, event) or render_standings(request, event)
 
 
+def render_teams(request, event, *, token: str | None = None, confirm_team=None):
+    today = timezone.localdate()
+    division, flight = read_filters(event, request.GET or request.POST)
+    divisions, flights = filter_options(event, division)
+    url = (
+        reverse("share_teams", args=[token]) if token else reverse("event_teams", args=[event.pk])
+    )
+    context = {
+        **_frame(request, event, "teams", token),
+        "flight_teams": teams_page(event, division, flight, today, timezone.now()),
+        "divisions": divisions,
+        "flights": flights,
+        "division": division,
+        "flight": flight,
+        "url": url,
+        "confirm_team": confirm_team,
+        "confirm_remaining": remaining_games(confirm_team) if confirm_team else 0,
+    }
+    return _render(request, "league/event/teams.html", "league/event/_teams_body.html", context)
+
+
 @login_required
 def event_teams(request, pk: int):
     event = member_event(request, pk)
-    return draft_guard(request, event) or render_coming_soon(request, event, "teams")
+    return draft_guard(request, event) or render_teams(request, event)
+
+
+@admin_required
+@require_POST
+def team_withdraw(request, pk: int, team_pk: int):
+    event = member_event(request, pk)
+    if redirect_to_preview := draft_guard(request, event):
+        return redirect_to_preview
+    team = get_object_or_404(Team, pk=team_pk, flight__division__event=event)
+    if request.POST.get("confirm") != "1":
+        return render_teams(request, event, confirm_team=team)
+    try:
+        forfeited = withdraw_team(event, team.pk, request.user, timezone.now())
+    except TeamEditRefused as exc:
+        messages.error(request, str(exc))
+    else:
+        text = f"{team.name} withdrawn"
+        if forfeited:
+            text += f" · {forfeited} {'game' if forfeited == 1 else 'games'} forfeited"
+        messages.success(request, text)
+    filters = {k: v for k in ("division", "flight") if (v := request.POST.get(k))}
+    query = f"?{urlencode(filters)}" if filters else ""
+    return redirect(reverse("event_teams", args=[event.pk]) + query)
 
 
 def share_standings(request, token: str):
@@ -61,4 +114,4 @@ def share_standings(request, token: str):
 
 def share_teams(request, token: str):
     event = shared_event(token)
-    return _noindex(render_coming_soon(request, event, "teams", token=token))
+    return _noindex(render_teams(request, event, token=token))
