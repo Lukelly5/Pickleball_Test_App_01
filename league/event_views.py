@@ -128,18 +128,6 @@ def event_schedule(request, pk: int):
     return draft_guard(request, event) or render_schedule(request, event)
 
 
-@login_required
-def event_standings(request, pk: int):
-    event = member_event(request, pk)
-    return draft_guard(request, event) or render_coming_soon(request, event, "standings")
-
-
-@login_required
-def event_teams(request, pk: int):
-    event = member_event(request, pk)
-    return draft_guard(request, event) or render_coming_soon(request, event, "teams")
-
-
 def _locked(event) -> Event:
     """The event re-read under its row lock; call inside transaction.atomic()."""
     return Event.objects.select_for_update().get(pk=event.pk)
@@ -193,16 +181,6 @@ def _noindex(response):
 def share_schedule(request, token: str):
     event = shared_event(token)
     return _noindex(render_schedule(request, event, token=token))
-
-
-def share_standings(request, token: str):
-    event = shared_event(token)
-    return _noindex(render_coming_soon(request, event, "standings", token=token))
-
-
-def share_teams(request, token: str):
-    event = shared_event(token)
-    return _noindex(render_coming_soon(request, event, "teams", token=token))
 
 
 @admin_required

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import event_views, preview_views, score_views, setup_views, views
+from . import event_views, preview_views, score_views, setup_views, standings_views, views
 
 urlpatterns = [
     path("events/", views.event_list, name="event_list"),
@@ -21,8 +21,8 @@ urlpatterns = [
     path("events/<int:pk>/preview/regenerate/", preview_views.event_preview_regenerate, name="event_preview_regenerate"),
     path("events/<int:pk>/preview/publish/", preview_views.event_preview_publish, name="event_preview_publish"),
     path("events/<int:pk>/schedule/", event_views.event_schedule, name="event_schedule"),
-    path("events/<int:pk>/standings/", event_views.event_standings, name="event_standings"),
-    path("events/<int:pk>/teams/", event_views.event_teams, name="event_teams"),
+    path("events/<int:pk>/standings/", standings_views.event_standings, name="event_standings"),
+    path("events/<int:pk>/teams/", standings_views.event_teams, name="event_teams"),
     path("events/<int:pk>/settings/", event_views.event_settings, name="event_settings"),
     path("events/<int:pk>/settings/share/reset/", event_views.event_share_reset, name="event_share_reset"),
     path("events/<int:pk>/matches/<int:match_pk>/score/", score_views.match_score, name="match_score"),
@@ -42,8 +42,8 @@ urlpatterns = [
         name="match_score_clear",
     ),
     path("s/<str:token>/schedule/", event_views.share_schedule, name="share_schedule"),
-    path("s/<str:token>/standings/", event_views.share_standings, name="share_standings"),
-    path("s/<str:token>/teams/", event_views.share_teams, name="share_teams"),
+    path("s/<str:token>/standings/", standings_views.share_standings, name="share_standings"),
+    path("s/<str:token>/teams/", standings_views.share_teams, name="share_teams"),
     path("tonight/", event_views.tonight, name="tonight"),
     path("me/", views.my_games, name="my_games"),
 ]

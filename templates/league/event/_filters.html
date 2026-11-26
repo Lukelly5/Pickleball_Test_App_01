@@ -1,0 +1,16 @@
+<form method="get" action="{{ url }}" class="grid w-full grid-cols-2 gap-2 md:w-auto" hx-get="{{ url }}" hx-target="#event-body" hx-push-url="true" hx-trigger="change">
+  {% if week %}<input type="hidden" name="week" value="{{ week }}">{% endif %}
+  <label class="grid gap-1 text-sm font-semibold text-ink">Division
+    <select name="division" class="select w-full min-w-0">
+      <option value="">All</option>
+      {% for level, label in divisions %}<option value="{{ level }}"{% if level == division %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="grid gap-1 text-sm font-semibold text-ink">Flight
+    <select name="flight" class="select w-full min-w-0">
+      <option value="">All</option>
+      {% for pk, name in flights %}<option value="{{ pk }}"{% if pk == flight %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="btn col-span-2" data-variant="outline">Apply</button>
+</form>

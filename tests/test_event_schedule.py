@@ -136,7 +136,7 @@ def test_history_restore_full_page(client, league):
 
 
 def test_stub_tabs(client, league):
-    for tab in ("standings", "teams"):
+    for tab in ("teams",):
         html = client.get(url(league, tab)).content.decode()
         assert "Coming soon" in html
         link = html.split(f'href="/events/{league.pk}/{tab}/"')[1].split(">")[0]
