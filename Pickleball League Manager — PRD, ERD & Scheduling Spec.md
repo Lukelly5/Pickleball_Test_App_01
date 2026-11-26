@@ -561,8 +561,8 @@ Suggested stack: Django + Django templates + HTMX for in-place updates (swap, sc
 - [x] P4 Schedule Preview: week tabs, round × court grid, swap with conflict check, fairness panel (including longest sit), Regenerate, Publish
 - [x] P5 Schedule tab + Tonight view (phone-first), Division/Flight dropdowns, token share link at `/s/<token>/…`
 - [x] P8 Score entry modal (phone-first) with format validation, admin "Save anyway", and forfeit
-- [ ] P6 Standings (computed from scores, sorted by win percentage)
-- [ ] P7 Teams tab with withdraw
+- [x] P6 Standings (computed from scores, sorted by win percentage)
+- [x] P7 Teams tab with withdraw
 - [ ] P9 Players directory, P10 Admins, P11 My Games
 - [ ] Tournament variant of the wizard with fit check (only after the league path works end to end)
 - [x] Seed script: one league (3 divisions × 2 flights, 4–6 teams each, 4 weeks) and one tournament, so the demo never starts empty

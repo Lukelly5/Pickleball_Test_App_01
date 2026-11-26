@@ -58,6 +58,18 @@ Each card on the Schedule and Tonight views has an "Enter score" button (or "Edi
 - Locking: once any match has a score or forfeit, the league's setup is locked and Regenerate on the Preview is refused, so scores are never orphaned.
 - Without JavaScript the same pages work as plain forms and redirect back to the schedule week.
 
+## Standings and teams
+
+Standings (`/events/<id>/standings/`) shows one table per flight, computed from the scores, with Division and Flight filters. A flight's heading reads "after Week n" for the latest week with a counted game.
+
+- Order: teams with a game played come first, then win percentage, then point differential, then head-to-head among the teams still tied, then team name. Withdrawn teams are listed last with a "Withdrawn" badge.
+- Forfeits count as a win for the other team and a loss for the forfeiting team, but add no points: points for and against come only from played games.
+- Withdrawal forfeits count when their night arrives: a withdrawn team's later games stay out of the table until the game night is today or past.
+- Teams (`/events/<id>/teams/`) lists each team with its players, record and an expandable Results list ("F" marks a forfeit). Admins also see account badges (Active, Invited, Not invited), Edit and Withdraw.
+- Withdraw: on a published league an admin clicks Withdraw and confirms in the box that appears, which says how many remaining games become forfeit wins. Games already played stay as they are.
+- No undo: to fix a mistake, open the team in the Django admin and clear `withdrawn_at`, then clear the forfeits on the score sheet (Clear on each match).
+- Players: the My Standings tab (`/me/standings/`) takes a player straight to their league's standings, with "You" marking their team. Share links show the same tables without badges or "You".
+
 ## Demo data
 
 `seed_demo` creates the organization "Waco Regional (Demo)" with a 6-flight league and an 8-team tournament, and two logins at `/login/`, both with the password `pickleball`:
