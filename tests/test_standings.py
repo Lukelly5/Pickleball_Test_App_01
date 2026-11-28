@@ -201,6 +201,21 @@ def test_name_last_tiebreak(league):
     assert names(table(event)) == ["Dinkers", "Kings", "Lobsters", "Smashers"]
 
 
+def test_name_tiebreak_ignores_case(league):
+    event, flight, t = league
+    add_team(flight, "aces")
+    assert names(table(event)) == ["aces", "Dinkers", "Kings", "Lobsters", "Smashers"]
+
+
+def test_final_without_winner_does_not_crash(league):
+    # Only the Django admin can save a final with no winner; Standings must still render.
+    event, flight, t = league
+    m = match(event, flight, t["Dinkers"], t["Smashers"])
+    m.status = Match.Status.FINAL
+    m.save()
+    assert set(names(table(event, today=LATER))) == {"Dinkers", "Smashers", "Lobsters", "Kings"}
+
+
 def test_withdrawn_last(league):
     event, flight, t = league
     final(match(event, flight, t["Kings"], t["Smashers"]), (11, 0))

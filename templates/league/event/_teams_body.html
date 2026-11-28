@@ -6,7 +6,7 @@
   <h2 class="text-lg font-extrabold text-ink">{{ ft.flight_name }}</h2>
   <div class="mt-2 grid gap-3 md:grid-cols-2">
     {% for team in ft.teams %}
-    <div class="grid gap-2">
+    <div id="team-{{ team.team_id }}" class="grid scroll-mt-4 gap-2">
       {% if confirm_team and confirm_team.pk == team.team_id %}
       <div role="alert" class="grid gap-3 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn">
         <p>Mark {{ team.name }} withdrawn? {% if confirm_remaining == 0 %}They have no games left to play.{% elif confirm_remaining == 1 %}Their 1 remaining game becomes a forfeit win for their opponents.{% else %}Their {{ confirm_remaining }} remaining games become forfeit wins for their opponents.{% endif %} Games already played stay as they are.</p>
@@ -54,7 +54,7 @@
         <div class="flex flex-wrap gap-3">
           <a href="{% url 'event_setup_step' event.pk 'teams' %}" class="btn" data-variant="outline">Edit</a>
           {% if event.status == "published" %}
-          <form method="post" action="{% url 'team_withdraw' event.pk team.team_id %}">{% csrf_token %}
+          <form method="post" action="{% url 'team_withdraw' event.pk team.team_id %}#team-{{ team.team_id }}">{% csrf_token %}
             {% if division %}<input type="hidden" name="division" value="{{ division }}">{% endif %}
             {% if flight %}<input type="hidden" name="flight" value="{{ flight }}">{% endif %}
             <button type="submit" class="btn" data-variant="outline">Withdraw</button>

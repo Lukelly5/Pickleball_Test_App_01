@@ -1,4 +1,4 @@
-"""The event page (Slice 4): Schedule tab, stub tabs, shared with the share link."""
+"""The event page (Slice 4): Schedule, Settings and Tonight tabs, shared with the share link."""
 
 from urllib.parse import urlencode
 

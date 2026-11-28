@@ -102,7 +102,7 @@ def test_admin_sees_badges_and_actions(client, league):
     html = client.get(url(league)).content.decode()
     assert "Active" in html and "Invited" in html and "Not invited" in html
     assert f'href="/events/{league.pk}/setup/teams/"' in html
-    assert f'action="{wurl(team)}"' in html
+    assert f'action="{wurl(team)}' in html
 
 
 def test_player_sees_no_badges_or_actions(league):
@@ -163,6 +163,33 @@ def test_withdraw_confirm_box(client, league):
     assert team.withdrawn_at is None
 
 
+def test_withdraw_lands_on_the_confirm_box(client, league):
+    # The page reloads from the top, so the form posts to the card's anchor;
+    # otherwise the box is off-screen on a phone.
+    team = kings(league)
+    html = client.get(url(league)).content.decode()
+    assert f'action="{wurl(team)}#team-{team.pk}"' in html
+    html = client.post(wurl(team)).content.decode()
+    assert f'id="team-{team.pk}"' in html and 'role="alert"' in html
+
+
+def test_withdraw_ask_refused_when_already_withdrawn(client, league):
+    team = kings(league)
+    client.post(wurl(team), {"confirm": "1"})
+    r = client.post(wurl(team), follow=True)
+    html = r.content.decode()
+    assert "Kings is already withdrawn." in html and "Mark Kings withdrawn?" not in html
+
+
+def test_withdraw_ask_refused_when_not_published(client, league):
+    Event.objects.filter(pk=league.pk).update(status=Event.Status.COMPLETED)
+    team = kings(league)
+    html = client.post(wurl(team), follow=True).content.decode()
+    assert "This league isn&#x27;t published." in html and "Mark Kings withdrawn?" not in html
+    team.refresh_from_db()
+    assert team.withdrawn_at is None
+
+
 def test_withdraw_confirm_copy_zero_and_one(client, league):
     team = kings(league)
     html = client.post(wurl(team)).content.decode()
@@ -187,7 +214,7 @@ def test_withdraw_confirmed(client, league):
     html = client.get(r["Location"]).content.decode()
     assert "Kings withdrawn · 1 game forfeited" in html
     assert "Withdrawn" in html
-    assert f'action="{wurl(team)}"' not in html
+    assert f'action="{wurl(team)}' not in html
 
 
 def test_withdraw_twice(client, league):

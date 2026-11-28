@@ -116,12 +116,13 @@ def _break_tie(run: list[_Tally], matches: list[Match]) -> list[_Tally]:
         if m.team_a_id in ids and m.team_b_id in ids:
             for pk in (m.team_a_id, m.team_b_id):
                 h2h[pk][0] += 1
-            h2h[m.winner_id][1] += 1
+            if m.winner_id in h2h:  # a final with no winner can only come from the Django admin
+                h2h[m.winner_id][1] += 1
     if all(gp for gp, _ in h2h.values()):
         return sorted(
-            run, key=lambda t: (-Fraction(h2h[t.team.pk][1], h2h[t.team.pk][0]), t.team.name)
+            run, key=lambda t: (-Fraction(h2h[t.team.pk][1], h2h[t.team.pk][0]), t.team.name.lower())
         )
-    return sorted(run, key=lambda t: t.team.name)
+    return sorted(run, key=lambda t: t.team.name.lower())
 
 
 def standings(

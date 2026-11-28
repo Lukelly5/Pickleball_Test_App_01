@@ -92,9 +92,14 @@ def team_withdraw(request, pk: int, team_pk: int):
     if redirect_to_preview := draft_guard(request, event):
         return redirect_to_preview
     team = get_object_or_404(Team, pk=team_pk, flight__division__event=event)
-    if request.POST.get("confirm") != "1":
-        return render_teams(request, event, confirm_team=team)
     try:
+        if request.POST.get("confirm") != "1":
+            # Refuse up front rather than ask about a withdraw that can't happen.
+            if event.status != Event.Status.PUBLISHED:
+                raise TeamEditRefused("This league isn't published.")
+            if team.withdrawn_at:
+                raise TeamEditRefused(f"{team.name} is already withdrawn.")
+            return render_teams(request, event, confirm_team=team)
         forfeited = withdraw_team(event, team.pk, request.user, timezone.now())
     except TeamEditRefused as exc:
         messages.error(request, str(exc))
