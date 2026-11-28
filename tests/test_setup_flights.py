@@ -2,6 +2,7 @@ import pytest
 
 from league.models import Flight, Match
 from league.scheduling import generate_event
+from league.setup import PUBLISHED_LOCKED
 from tests.factories import add_flight, add_team, admin_of, make_event, score
 
 pytestmark = pytest.mark.django_db
@@ -60,7 +61,7 @@ def test_locked(client, event):
     add_team(flight, "A"); add_team(flight, "B")
     generate_event(event); score(Match.objects.first())
     response = client.post(url(event), {"cells": ["advanced:mixed"], "nav": "next"}, follow=True)
-    assert "Scores have been entered, so the setup is locked." in response.content.decode()
+    assert PUBLISHED_LOCKED in response.content.decode()
     assert Flight.objects.filter(pk=flight.pk).exists()
     html = client.get(url(event)).content.decode()
     assert "disabled" in html

@@ -4,6 +4,7 @@ import pytest
 
 from league.models import Event, Match
 from league.scheduling import generate_event
+from league.setup import PUBLISHED_LOCKED
 from tests.factories import add_flight, add_team, admin_of, make_event
 from tests.test_preview_edit import (
     find_move,
@@ -17,7 +18,7 @@ from tests.test_preview_edit import (
 
 pytestmark = pytest.mark.django_db
 
-BANNER = "This league is published, so players can see its schedule."
+BANNER = PUBLISHED_LOCKED
 
 
 def test_generate_edit_publish(client):

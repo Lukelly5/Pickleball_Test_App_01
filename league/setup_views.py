@@ -18,16 +18,21 @@ from .models import Event, Flight, Match, Player, Team
 from .scheduling import generate_event
 from .setup_preview import plan_views
 from .setup import (
+    COMPLETED_LOCKED,
+    PUBLISHED_LOCKED,
+    WITHDRAW_HINT,
     active_teams,
     delete_team,
     refresh_grids,
     STEP_LABELS,
     STEPS,
     SetupLocked,
+    SetupMode,
     editing,
     first_open_step,
     mark_stale,
     set_weeks,
+    setup_mode,
     sync_flights,
     step_done,
 )
@@ -76,7 +81,28 @@ def stepper_items(event: Event | None, current: str) -> list[dict]:
     ]
 
 
+def _mode(event: Event | None) -> SetupMode:
+    return setup_mode(event) if event else "open"
+
+
+def _locked(event: Event | None) -> bool:
+    return _mode(event) != "open"
+
+
+def _read_only(form, mode: SetupMode):
+    """A completed league's form shows every field and lets none change."""
+    if mode == "completed":
+        for field in form.fields.values():
+            field.disabled = True
+    return form
+
+
+def _lock_message(mode: SetupMode) -> str:
+    return COMPLETED_LOCKED if mode == "completed" else PUBLISHED_LOCKED
+
+
 def frame_context(event: Event | None, step: str, **extra) -> dict:
+    mode = _mode(event)
     return {
         "event": event,
         "step": step,
@@ -85,16 +111,19 @@ def frame_context(event: Event | None, step: str, **extra) -> dict:
         "step_count": len(STEPS),
         "steps": stepper_items(event, step),
         "new": event is None,
-        "published": event is not None and event.is_visible,
+        "mode": mode,
+        "locked": mode != "open",
+        "lock_message": _lock_message(mode),
         "page_title": "Create league" if event is None else f"Edit league · {event.name}",
         **extra,
     }
 
 
 def _persist_locked(event: Event, step: str, form, allowed: list[str]) -> None:
-    """Scores exist: only the allowed fields are written, under the event row lock."""
-    with transaction.atomic():
-        row = Event.objects.select_for_update().get(pk=event.pk)
+    """Setup is locked: only the allowed fields are written, under the event row lock.
+
+    Raises SetupLocked when the event is completed."""
+    with editing(event, change="details") as row:
         for name in allowed:
             setattr(row, name, form.cleaned_data[name])
         row.setup_step = max(row.setup_step, STEPS.index(step) + 1)
@@ -107,10 +136,13 @@ def _error_text(exc: Exception) -> str:
 
 def basics_step(request, event: Event | None, step: str = "basics"):
     template = "league/setup/basics.html"
-    locked = bool(event and event.has_scores())
+    mode = _mode(event)
+    locked = mode != "open"
     if request.method != "POST":
-        form = BasicsForm(instance=event, locked=locked)
-        return render(request, template, frame_context(event, step, form=form, locked=locked))
+        form = _read_only(BasicsForm(instance=event, locked=locked), mode)
+        return render(request, template, frame_context(event, step, form=form))
+    if mode == "completed":  # Read-only: Next and Back only navigate.
+        return redirect(destination(event, step, request.POST.get("nav", "next")))
     before = (event.start_date, event.courts, event.weeks.count()) if event else None
     title_name = event.name if event else None
     form = BasicsForm(request.POST, instance=event, locked=locked)
@@ -128,7 +160,7 @@ def basics_step(request, event: Event | None, step: str = "basics"):
             return redirect(destination(event, step, request.POST.get("nav", "next")))
     if event is not None and title_name is not None:
         event.name = title_name
-    return render(request, template, frame_context(event, step, form=form, locked=locked))
+    return render(request, template, frame_context(event, step, form=form))
 
 
 def _create(request, form: BasicsForm) -> Event:
@@ -155,10 +187,13 @@ def _save_basics(event: Event, step: str, form: BasicsForm, before: tuple) -> No
 
 def scoring_step(request, event: Event, step: str = "scoring"):
     template = "league/setup/scoring.html"
-    locked = event.has_scores()
+    mode = _mode(event)
+    locked = mode != "open"
     if request.method != "POST":
-        form = ScoringForm(instance=event, locked=locked)
-        return render(request, template, frame_context(event, step, form=form, locked=locked))
+        form = _read_only(ScoringForm(instance=event, locked=locked), mode)
+        return render(request, template, frame_context(event, step, form=form))
+    if mode == "completed":  # Read-only: Next and Back only navigate.
+        return redirect(destination(event, step, request.POST.get("nav", "next")))
     form = ScoringForm(request.POST, instance=event, locked=locked)
     if form.is_valid():
         try:
@@ -172,15 +207,15 @@ def scoring_step(request, event: Event, step: str = "scoring"):
             messages.error(request, str(exc))
         else:
             return redirect(destination(event, step, request.POST.get("nav", "next")))
-    return render(request, template, frame_context(event, step, form=form, locked=locked))
+    return render(request, template, frame_context(event, step, form=form))
 
 
 def flights_step(request, event: Event, step: str = "flights"):
     template = "league/setup/flights.html"
-    locked = event.has_scores()
+    locked = _locked(event)
     if request.method != "POST":
         form = FlightsForm(event=event, locked=locked)
-        return render(request, template, frame_context(event, step, form=form, locked=locked))
+        return render(request, template, frame_context(event, step, form=form))
     form = FlightsForm(request.POST, event=event, locked=locked)
     removing: list = []
     if form.is_valid():
@@ -200,12 +235,8 @@ def flights_step(request, event: Event, step: str = "flights"):
             if not removing:
                 return redirect(destination(event, step, request.POST.get("nav", "next")))
     # Flight names come from fixed choices (no user input), so marking them safe keeps the apostrophe literal.
-    published = event.is_visible
     warnings = [
-        mark_safe(
-            f"Removing {flight} deletes its {n} {'team' if n == 1 else 'teams'}."
-            + (" Its games will also disappear from the published schedule." if published else "")
-        )
+        mark_safe(f"Removing {flight} deletes its {n} {'team' if n == 1 else 'teams'}.")
         for flight in removing
         for n in [flight.teams.count()]
     ]
@@ -216,7 +247,6 @@ def flights_step(request, event: Event, step: str = "flights"):
             event,
             step,
             form=form,
-            locked=locked,
             warnings=warnings,
             nav=request.POST.get("nav", "next"),
         ),
@@ -258,21 +288,26 @@ def _player_options(event: Event, q: str = "", limit: int = 10) -> list[dict]:
     return [{"text": player_text(p)} for p in players.order_by("name", "pk")[:limit]]
 
 
+def _editable(team: Team, mode: SetupMode) -> bool:
+    return mode != "completed" and team.withdrawn_at is None
+
+
 def _team_context(request, event: Event, flight: Flight, form=None, team=None) -> dict:
-    teams = list(active_teams(flight).prefetch_related("members__player"))
+    mode = setup_mode(event)
+    # Withdrawn teams exist only once published; they stay listed, muted and not editable.
+    teams = list(flight.teams.order_by("pk").prefetch_related("members__player"))
     if form is None:
         wanted = request.GET.get("edit") or ""
-        team = next((t for t in teams if str(t.pk) == wanted), None)
-        if team or request.GET.get("add"):
+        team = next((t for t in teams if str(t.pk) == wanted and _editable(t, mode)), None)
+        if team or (request.GET.get("add") and mode == "open"):
             form = TeamForm(flight=flight, team=team)
     return {
         "flight": flight,
-        "teams": teams,
+        "teams": [{"team": t, "editable": _editable(t, mode)} for t in teams],
         "form": form,
         "editing_team": team,
         "player_options": _player_options(event, limit=50),
-        "locked": event.has_scores(),
-        "deleting_team": None if form is not None else _team_of(flight, request.GET.get("delete")),
+        "withdraw_hint": WITHDRAW_HINT,
     }
 
 
@@ -315,11 +350,18 @@ def teams_step(request, event: Event, step: str = "teams"):
     form = TeamForm(request.POST, flight=flight, team=team)
     if form.is_valid():
         try:
-            with editing(event):
+            # Editing an existing team is allowed once published; adding one is a structure change.
+            with editing(event, change="team" if team else "structure") as row:
+                mode = setup_mode(row)
+                if mode != "open":
+                    team.refresh_from_db(fields=["withdrawn_at"])
+                    if team.withdrawn_at is not None:
+                        raise SetupLocked(PUBLISHED_LOCKED)
                 form.save()
-                if form.roster_changed:
-                    mark_stale(event)
-                refresh_grids(event)
+                if mode == "open":  # Locked edits keep the team count and the games as they are.
+                    if form.roster_changed:
+                        mark_stale(event)
+                    refresh_grids(event)
         except SetupLocked as exc:
             if nav_only:
                 return redirect(destination(event, step, request.POST.get("nav", "next")))
@@ -367,9 +409,6 @@ def event_team_delete(request, pk, team_pk):
     event = setup_event(request, pk)
     team = get_object_or_404(Team, pk=team_pk, flight__division__event=event)
     flight_pk = team.flight_id
-    published = event.is_visible
-    if published and request.POST.get("confirm") != "1":
-        return redirect(f"{step_url(event, 'teams')}?flight={flight_pk}&delete={team.pk}")
     try:
         with editing(event):
             delete_team(team)
@@ -423,13 +462,12 @@ def _cards(form: GamesForm, views, locked: bool) -> list[dict]:
 
 
 def _games_context(event: Event, form: GamesForm, step: str = "games", **extra) -> dict:
-    locked = event.has_scores()
+    locked = _locked(event)
     views, error = plan_views(event, form.valid_overrides())
     return frame_context(
         event,
         step,
         form=form,
-        locked=locked,
         cards=_cards(form, views, locked),
         dry_run_error=error,
         has_matches=Match.objects.filter(flight__division__event=event).exists(),
@@ -464,7 +502,7 @@ def _save_games(event: Event, form: GamesForm) -> None:
 
 
 def _locked_refusal(request, event: Event):
-    messages.error(request, str(SetupLocked()))
+    messages.error(request, _lock_message(setup_mode(event)))
     return redirect(step_url(event, "games"))
 
 
@@ -473,7 +511,7 @@ def games_step(request, event: Event, step: str = "games"):
     if request.method != "POST":
         return render(request, template, _games_context(event, GamesForm(event), step))
     nav = request.POST.get("nav", "stay")
-    if event.has_scores():
+    if _locked(event):
         if nav == "back" or nav.startswith("goto:"):  # Navigation is never blocked.
             return redirect(destination(event, step, nav))
         return _locked_refusal(request, event)
@@ -494,8 +532,9 @@ def games_step(request, event: Event, step: str = "games"):
 @require_POST
 def event_games_preview(request, pk):
     event = setup_event(request, pk)
-    form = GamesForm(event, None if event.has_scores() else request.POST)
-    if not event.has_scores():
+    locked = _locked(event)
+    form = GamesForm(event, None if locked else request.POST)
+    if not locked:
         form.is_valid()
     return render(request, "league/setup/_games_cards.html", _games_context(event, form))
 
@@ -505,7 +544,7 @@ def event_games_preview(request, pk):
 def event_generate(request, pk):
     event = setup_event(request, pk)
     template = "league/setup/games.html"
-    if event.has_scores():
+    if _locked(event):
         return _locked_refusal(request, event)
     form = GamesForm(event, request.POST)
     if not form.is_valid():
@@ -545,7 +584,7 @@ def placeholder_step(request, event: Event, step: str):
     return render(
         request,
         "league/setup/placeholder.html",
-        frame_context(event, step, locked=event.has_scores()),
+        frame_context(event, step),
     )
 
 

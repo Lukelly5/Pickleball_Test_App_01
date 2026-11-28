@@ -5,6 +5,7 @@ import pytest
 from accounts.models import Organization, User
 from league.models import Event, Match
 from league.scheduling import generate_event
+from league.setup import PUBLISHED_LOCKED
 from tests.factories import add_flight, add_team, admin_of, make_event, score
 
 pytestmark = pytest.mark.django_db
@@ -79,7 +80,7 @@ def test_locked_basics_only_name_changes(client, admin):
     flight = add_flight(event, games=(1,)); add_team(flight, "A"); add_team(flight, "B")
     generate_event(event); score(Match.objects.get())
     page = client.get(f"/events/{event.pk}/setup/basics/").content.decode()
-    assert "Scores have been entered, so the setup is locked. Individual games can still be moved." in page
+    assert PUBLISHED_LOCKED in page
     client.post(f"/events/{event.pk}/setup/basics/", {**BASICS, "courts": "5", "weeks": "3"})
     event.refresh_from_db()
     assert (event.name, event.courts, event.weeks.count()) == ("Fall League", 2, 1)

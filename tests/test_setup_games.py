@@ -3,6 +3,7 @@ import pytest
 from accounts.models import Organization
 from league.models import Flight, Match
 from league.scheduling import generate_event
+from league.setup import PUBLISHED_LOCKED
 from tests.factories import add_flight, add_team, admin_of, make_event, score
 
 pytestmark = pytest.mark.django_db
@@ -107,7 +108,7 @@ def test_locked_hides_generate(client, setup):
     html = client.get(f"/events/{event.pk}/setup/games/").content.decode()
     assert "Generate schedule" not in html and "Regenerate schedule" not in html
     response = client.post(f"/events/{event.pk}/setup/games/generate/", {**grid(flight), "confirm": "1"}, follow=True)
-    assert "Scores have been entered, so the setup is locked." in response.content.decode()
+    assert PUBLISHED_LOCKED in response.content.decode()
 
 
 def test_generate_get_is_405(client, setup):
