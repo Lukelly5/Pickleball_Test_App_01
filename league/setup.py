@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Literal
 
 import scheduler
 from django.db import transaction
@@ -18,12 +19,31 @@ STEP_LABELS = {
 }
 
 
+PUBLISHED_LOCKED = (
+    "This league is published, so its setup is locked. You can still rename the event "
+    "and teams, change who is on a team, and choose who enters scores."
+)
+COMPLETED_LOCKED = "This league is completed, so its setup is read-only."
+WITHDRAW_HINT = "To drop a team, use Withdraw on the Teams tab."
+
+SetupMode = Literal["open", "published", "completed"]
+# "structure": anything that changes the schedule's shape; "team": rename or roster edit of an
+# existing team; "details": the event name and who enters scores.
+SetupChange = Literal["structure", "team", "details"]
+
+
 class SetupLocked(Exception):
-    def __init__(self, message: str = (
-        "Scores have been entered, so the setup is locked. "
-        "Individual games can still be moved."
-    )):
+    def __init__(self, message: str = PUBLISHED_LOCKED):
         super().__init__(message)
+
+
+def setup_mode(event: Event) -> SetupMode:
+    """Completed is read-only; published (or already scored) allows only team and detail edits."""
+    if event.status == Event.Status.COMPLETED:
+        return "completed"
+    if event.is_visible or event.has_scores():
+        return "published"
+    return "open"
 
 
 def active_teams(flight: Flight):
@@ -139,9 +159,13 @@ def first_open_step(event: Event) -> str:
 
 
 @contextmanager
-def editing(event: Event) -> Iterator[Event]:
+def editing(event: Event, change: SetupChange = "structure") -> Iterator[Event]:
+    """The event row, locked; refuses the change if the setup mode forbids it."""
     with transaction.atomic():
         locked = Event.objects.select_for_update().get(pk=event.pk)
-        if locked.has_scores():
-            raise SetupLocked()
+        mode = setup_mode(locked)
+        if mode == "completed":
+            raise SetupLocked(COMPLETED_LOCKED)
+        if mode == "published" and change == "structure":
+            raise SetupLocked(PUBLISHED_LOCKED)
         yield locked
