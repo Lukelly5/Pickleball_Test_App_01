@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import players_views, views
+from . import admins_views, players_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -14,6 +14,10 @@ urlpatterns = [
     path("players/<int:pk>/invite/", players_views.player_invite, name="player_invite"),
     path("players/<int:pk>/invite-link/", players_views.player_invite_link, name="player_invite_link"),
     path("players/<int:pk>/reset-link/", players_views.player_reset_link, name="player_reset_link"),
+    path("admins/", admins_views.admin_list, name="admin_list"),
+    path("admins/add/", admins_views.admin_add, name="admin_add"),
+    path("admins/<int:user_pk>/remove/", admins_views.admin_remove, name="admin_remove"),
+    path("admins/invites/<int:pk>/cancel/", admins_views.admin_invite_cancel, name="admin_invite_cancel"),
     path("account/", views.AccountView.as_view(), name="account"),
     path("password-reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path(

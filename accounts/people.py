@@ -3,6 +3,9 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
 
+from django.db import transaction
+from django.utils import timezone
+
 from league.models import Invite, Player
 
 from .invites import issue_invite, open_invite, send_invite
@@ -81,3 +84,53 @@ def invite_player(request, player: Player, by: User, *, send: bool) -> Invite:
     return open_invite(org.pk, player.email) or issue_invite(
         org, player.email, Invite.Role.PLAYER, player=player, by=by
     )
+
+
+class PeopleError(Exception):
+    """An admin action was refused; the message is shown to the admin."""
+
+
+OTHER_ORG = "That email belongs to an account in another organization."
+LAST_ADMIN = "You can't remove the last admin."
+
+
+def add_admin(
+    request, org, email: str, by: User
+) -> tuple[Literal["promoted", "already", "invited"], Invite | None]:
+    user = User.objects.filter(organization=org, email__iexact=email).first()
+    if user is not None:
+        if user.is_admin:
+            return "already", None
+        user.is_admin = True
+        user.save(update_fields=["is_admin"])
+        return "promoted", None
+    if email_in_other_org(org, email):
+        raise PeopleError(OTHER_ORG)
+    player = Player.objects.filter(organization=org, email__iexact=email).order_by("pk").first()
+    invite = issue_invite(org, email, Invite.Role.ADMIN, player=player, by=by)
+    send_invite(request, invite)
+    return "invited", invite
+
+
+def remove_admin(org, user_id: int) -> User:
+    """Demote an admin (they keep their account). Raises User.DoesNotExist if not an admin here."""
+    with transaction.atomic():
+        admins = list(User.objects.select_for_update().filter(organization=org, is_admin=True))
+        target = next((u for u in admins if u.pk == user_id), None)
+        if target is None:
+            raise User.DoesNotExist
+        if len(admins) == 1:
+            raise PeopleError(LAST_ADMIN)
+        target.is_admin = False
+        target.save(update_fields=["is_admin"])
+    return target
+
+
+def cancel_admin_invite(org, invite_id: int) -> None:
+    """Expire an open admin invite. Raises Invite.DoesNotExist if there isn't one."""
+    now = timezone.now()
+    updated = Invite.objects.filter(
+        pk=invite_id, organization=org, role=Invite.Role.ADMIN, accepted_at=None, expires_at__gt=now
+    ).update(expires_at=now)
+    if not updated:
+        raise Invite.DoesNotExist
