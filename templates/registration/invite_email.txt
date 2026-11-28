@@ -1,0 +1,10 @@
+Hi,
+
+{{ inviter }} invited you to join {{ organization }} on Stryde.
+Use this link to set a password and get started:
+
+{{ link }}
+
+This link expires in 7 days.
+
+— Stryde

@@ -92,5 +92,7 @@ The front end uses Tailwind (through `django-tailwind-cli`) with the Stryde them
 - `DJANGO_SECRET_KEY` - the secret key.
 - `DJANGO_DEBUG` - `1` (the default) turns DEBUG on; anything else turns it off.
 - `DJANGO_ALLOWED_HOSTS` - comma-separated allowed hosts (default `localhost,127.0.0.1`).
+- `EMAIL_BACKEND` - Django email backend (default prints emails to the console).
+- `DEFAULT_FROM_EMAIL` - the From address on invite emails (default `Stryde <no-reply@stryde.local>`).
 
 The development defaults (an insecure secret key and DEBUG on) must be overridden before any real deployment.

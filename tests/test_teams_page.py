@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Organization, User
 from league.models import Event, GameScore, Invite, Match, Player, Team
-from league.teams_page import account_status
+from accounts.people import account_statuses
 from tests.factories import add_flight, add_player, add_team, admin_of, make_event
 
 pytestmark = pytest.mark.django_db
@@ -58,11 +58,10 @@ def test_account_status():
     now = timezone.now()
     user = User.objects.create_user("u@example.com", "pw", organization=org)
     linked = Player.objects.create(organization=org, name="L", user=user)
-    assert account_status(linked, False) == "active"
-    assert account_status(linked, True) == "active"
     other = add_player(org, "O", "o@example.com")
-    assert account_status(other, True) == "invited"
-    assert account_status(other, False) == "not_invited"
+    assert account_statuses([linked, other], now) == {linked.pk: "active", other.pk: "not_invited"}
+    Invite.objects.create(organization=org, email="o@example.com", role="player")
+    assert account_statuses([linked, other], now)[other.pk] == "invited"
 
 
 def _status(html, player_name):

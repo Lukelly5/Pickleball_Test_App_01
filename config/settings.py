@@ -136,9 +136,10 @@ TAILWIND_CLI_DIST_CSS = 'css/stryde.css'
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'),
     },
 }
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Stryde <no-reply@stryde.local>')
 
 # Auth
 LOGIN_URL = '/login/'

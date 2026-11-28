@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from league.models import Event, Flight, Invite
+from accounts.people import account_statuses
+from league.models import Event, Flight
 from league.standings import Result, standings, team_results
 
 
@@ -31,12 +32,6 @@ class FlightTeams:
     teams: tuple[TeamCard, ...]
 
 
-def account_status(player, open_invite: bool) -> str:
-    if player.user_id:
-        return "active"
-    return "invited" if open_invite else "not_invited"
-
-
 def teams_page(
     event: Event, division: str, flight: int | None, today: date, now: datetime
 ) -> list[FlightTeams]:
@@ -56,10 +51,9 @@ def teams_page(
     }
     team_ids = [t.pk for f in flights for t in f.teams.all()]
     results = team_results(event, team_ids, today)
-    invited = set(
-        Invite.objects.filter(
-            player__teammember__team_id__in=team_ids, accepted_at=None, expires_at__gt=now
-        ).values_list("player_id", flat=True)
+    statuses = account_statuses(
+        {m.player_id: m.player for f in flights for t in f.teams.all() for m in t.members.all()}.values(),
+        now,
     )
 
     pages = []
@@ -72,7 +66,7 @@ def teams_page(
                 withdrawn=t.withdrawn_at is not None,
                 record=records.get(t.pk, "0–0"),
                 players=tuple(
-                    PlayerLine(m.player.name, account_status(m.player, m.player_id in invited))
+                    PlayerLine(m.player.name, statuses[m.player_id])
                     for m in t.members.all()
                 ),
                 results=tuple(results.get(t.pk, ())),

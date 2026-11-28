@@ -1,0 +1,5 @@
+{% comment %}Read-only value with a Copy button. Params: id, value, label.{% endcomment %}
+<div class="flex flex-wrap gap-3">
+  <input id="{{ id }}" type="text" readonly value="{{ value }}" onfocus="this.select()" aria-label="{{ label }}" class="min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 py-2 text-sm text-ink">
+  <button type="button" class="btn" data-variant="outline" onclick="var el = document.getElementById('{{ id }}'); if (navigator.clipboard) { navigator.clipboard.writeText(el.value).then(() => this.textContent = 'Copied') } else { el.select(); document.execCommand('copy'); this.textContent = 'Copied' }">Copy</button>
+</div>
