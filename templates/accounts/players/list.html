@@ -11,6 +11,7 @@
     <input type="search" name="q" value="{{ q }}" placeholder="Name or email" autocomplete="off" class="input w-full">
   </label>
 </form>
+<div id="player-link">{% if link_url %}{% include "accounts/players/_link.html" with notice=notice %}{% endif %}</div>
 <div id="players-table" class="md:card md:overflow-hidden">
   <table class="w-full text-sm max-md:block">
     <thead class="max-md:hidden">
@@ -22,7 +23,7 @@
         <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
       </tr>
     </thead>
-    <tbody id="player-rows" class="max-md:grid max-md:gap-3">{% include "accounts/players/_rows.html" %}</tbody>
+    <tbody id="player-rows" hx-get="{% url 'player_list' %}" hx-trigger="players-changed from:body" hx-include="[name=q]" hx-swap="innerHTML" class="max-md:grid max-md:gap-3">{% include "accounts/players/_rows.html" %}</tbody>
   </table>
 </div>
 <dialog id="player-dialog" class="m-auto w-[480px] max-w-full overflow-y-auto rounded-[14px] border-0 bg-card p-0 text-foreground backdrop:bg-ink/50 max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"></dialog>

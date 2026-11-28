@@ -1,0 +1,5 @@
+<div class="card mb-4 grid gap-2 p-4" data-link-panel>
+  {% if notice %}<p class="text-sm font-semibold text-ink" role="status">{{ notice }}</p>{% endif %}
+  <p class="text-sm text-muted-foreground">{{ link_label }} for {{ player.name }}</p>
+  {% include "components/copy_field.html" with id=field_id value=link_url label=link_label only %}
+</div>

@@ -11,11 +11,20 @@
     {% else %}<span class="text-muted-foreground">No teams</span>{% endif %}
   </td>
   <td class="px-4 py-3 text-right max-md:p-0 max-md:text-left" data-actions>
-    {% comment %}Row actions slot: later items (invite, copy link, reset link) go inside this menu.{% endcomment %}
     <div id="player-menu-{{ player.pk }}" class="dropdown-menu">
       <button type="button" id="player-menu-{{ player.pk }}-trigger" aria-haspopup="menu" aria-controls="player-menu-{{ player.pk }}-menu" aria-expanded="false" aria-label="Actions for {{ player.name }}" class="btn" data-variant="ghost">&#8943;</button>
       <div id="player-menu-{{ player.pk }}-popover" data-popover aria-hidden="true" data-align="end" class="min-w-40">
         <div role="menu" id="player-menu-{{ player.pk }}-menu" aria-labelledby="player-menu-{{ player.pk }}-trigger">
+          {% if player.status == "active" %}
+          <form method="post" action="{% url 'player_reset_link' player.pk %}" hx-post="{% url 'player_reset_link' player.pk %}" hx-target="#player-link" hx-swap="innerHTML">{% csrf_token %}<button type="submit" role="menuitem">Copy reset link</button></form>
+          {% elif not player.email %}
+          <button type="button" role="menuitem" disabled title="Add an email first">Send invite</button>
+          <button type="button" role="menuitem" disabled title="Add an email first">Copy invite link</button>
+          <p class="px-2 py-1 text-xs text-muted-foreground">Add an email first</p>
+          {% else %}
+          <form method="post" action="{% url 'player_invite' player.pk %}" hx-post="{% url 'player_invite' player.pk %}" hx-target="#player-link" hx-swap="innerHTML">{% csrf_token %}<button type="submit" role="menuitem">{% if player.status == "invited" %}Resend{% else %}Send invite{% endif %}</button></form>
+          <form method="post" action="{% url 'player_invite_link' player.pk %}" hx-post="{% url 'player_invite_link' player.pk %}" hx-target="#player-link" hx-swap="innerHTML">{% csrf_token %}<button type="submit" role="menuitem">Copy invite link</button></form>
+          {% endif %}
           <a role="menuitem" href="{% url 'player_edit' player.pk %}" hx-get="{% url 'player_edit' player.pk %}" hx-target="#player-dialog" hx-select="unset" hx-swap="innerHTML" hx-on::after-request="if (event.detail.successful) document.getElementById('player-dialog').showModal()">Edit</a>
         </div>
       </div>

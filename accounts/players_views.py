@@ -7,11 +7,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST, require_http_methods
 
 from league.models import Event, Invite, Player, Team
 
-from .people import STATUS_LABELS, account_statuses, link_matching_users
+from .invites import invite_url, reset_url
+from .people import STATUS_LABELS, account_statuses, invite_player, link_matching_users
 from .people_forms import PlayerForm
 from .permissions import admin_required
 
@@ -123,3 +124,83 @@ def player_create(request):
 def player_edit(request, pk: int):
     player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
     return _form_view(request, player)
+
+
+def _refuse(text):
+    return HttpResponse(text, status=400, content_type="text/plain")
+
+
+def _link_response(request, player, *, field_id, link_label, link_url, notice=""):
+    context = {
+        "player": player,
+        "field_id": field_id,
+        "link_label": link_label,
+        "link_url": link_url,
+        "notice": notice,
+    }
+    if _is_htmx(request):
+        response = render(request, "accounts/players/_link.html", context)
+        response["HX-Trigger"] = "players-changed"
+        return response
+    context.update(players=_rows(request.user.organization, ""), q="")
+    return render(request, "accounts/players/list.html", context)
+
+
+def _invite_target(request, pk):
+    """The player for an invite action, plus a 400 response when an invite makes no sense."""
+    player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
+    if not player.email:
+        return player, _refuse("Add an email first")
+    link_matching_users([player])
+    if account_statuses([player], timezone.now())[player.pk] == "active":
+        return player, _refuse("This player already has an account.")
+    return player, None
+
+
+@admin_required
+@require_POST
+def player_invite(request, pk: int):
+    player, refusal = _invite_target(request, pk)
+    if refusal:
+        return refusal
+    invite = invite_player(request, player, request.user, send=True)
+    return _link_response(
+        request,
+        player,
+        field_id=f"invite-link-{player.pk}",
+        link_label="Invite link",
+        link_url=invite_url(request, invite),
+        notice=f"Invite sent to {player.email}.",
+    )
+
+
+@admin_required
+@require_POST
+def player_invite_link(request, pk: int):
+    player, refusal = _invite_target(request, pk)
+    if refusal:
+        return refusal
+    invite = invite_player(request, player, request.user, send=False)
+    return _link_response(
+        request,
+        player,
+        field_id=f"invite-link-{player.pk}",
+        link_label="Invite link",
+        link_url=invite_url(request, invite),
+    )
+
+
+@admin_required
+@require_POST
+def player_reset_link(request, pk: int):
+    player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
+    link_matching_users([player])
+    if account_statuses([player], timezone.now())[player.pk] != "active" or not player.user_id:
+        return _refuse("Only players with an account can have a reset link.")
+    return _link_response(
+        request,
+        player,
+        field_id=f"reset-link-{player.pk}",
+        link_label="Reset link",
+        link_url=reset_url(request, player.user),
+    )

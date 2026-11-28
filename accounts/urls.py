@@ -11,6 +11,9 @@ urlpatterns = [
     path("players/", players_views.player_list, name="player_list"),
     path("players/new/", players_views.player_create, name="player_create"),
     path("players/<int:pk>/edit/", players_views.player_edit, name="player_edit"),
+    path("players/<int:pk>/invite/", players_views.player_invite, name="player_invite"),
+    path("players/<int:pk>/invite-link/", players_views.player_invite_link, name="player_invite_link"),
+    path("players/<int:pk>/reset-link/", players_views.player_reset_link, name="player_reset_link"),
     path("account/", views.AccountView.as_view(), name="account"),
     path("password-reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path(
