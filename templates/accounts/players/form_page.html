@@ -1,0 +1,6 @@
+{% extends "base_app.html" %}
+{% block title %}{% if player %}Edit player{% else %}Add player{% endif %}{% endblock %}
+{% block page_title %}{% if player %}Edit player{% else %}Add player{% endif %}{% endblock %}
+{% block content %}
+<div class="mx-auto w-full max-w-[480px]">{% include "accounts/players/_form.html" %}</div>
+{% endblock %}

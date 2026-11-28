@@ -1,0 +1,27 @@
+{% for player in players %}
+<tr id="player-{{ player.pk }}" data-player class="border-b border-border last:border-0 max-md:card max-md:grid max-md:gap-2 max-md:p-4">
+  <td class="px-4 py-3 font-semibold text-ink max-md:p-0">{{ player.name }}</td>
+  <td class="px-4 py-3 text-muted-foreground max-md:p-0 max-md:break-all">{{ player.email|default:"No email" }}</td>
+  <td class="px-4 py-3 max-md:p-0">{% include "components/status_badge.html" with value=player.status label=player.status_label only %}</td>
+  <td class="px-4 py-3 max-md:p-0">
+    {% if player.team_rows %}
+    <ul class="grid gap-1">
+      {% for t in player.team_rows %}<li{% if t.muted %} data-muted class="text-muted-foreground"{% else %} class="text-ink"{% endif %}>{{ t.label }}</li>{% endfor %}
+    </ul>
+    {% else %}<span class="text-muted-foreground">No teams</span>{% endif %}
+  </td>
+  <td class="px-4 py-3 text-right max-md:p-0 max-md:text-left" data-actions>
+    {% comment %}Row actions slot: later items (invite, copy link, reset link) go inside this menu.{% endcomment %}
+    <div id="player-menu-{{ player.pk }}" class="dropdown-menu">
+      <button type="button" id="player-menu-{{ player.pk }}-trigger" aria-haspopup="menu" aria-controls="player-menu-{{ player.pk }}-menu" aria-expanded="false" aria-label="Actions for {{ player.name }}" class="btn" data-variant="ghost">&#8943;</button>
+      <div id="player-menu-{{ player.pk }}-popover" data-popover aria-hidden="true" data-align="end" class="min-w-40">
+        <div role="menu" id="player-menu-{{ player.pk }}-menu" aria-labelledby="player-menu-{{ player.pk }}-trigger">
+          <a role="menuitem" href="{% url 'player_edit' player.pk %}" hx-get="{% url 'player_edit' player.pk %}" hx-target="#player-dialog" hx-select="unset" hx-swap="innerHTML" hx-on::after-request="if (event.detail.successful) document.getElementById('player-dialog').showModal()">Edit</a>
+        </div>
+      </div>
+    </div>
+  </td>
+</tr>
+{% empty %}
+<tr><td colspan="5" class="px-4 py-8 text-center text-muted-foreground max-md:block">{% if q %}No players match your search.{% else %}No players yet. Players are added when you create teams, or here.{% endif %}</td></tr>
+{% endfor %}

@@ -1,13 +1,16 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views
+from . import players_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("login/", views.LoginView.as_view(), name="login"),
     path("logout/", views.LogoutView.as_view(), name="logout"),
     path("invite/<str:token>/", views.invite_accept, name="invite_accept"),
+    path("players/", players_views.player_list, name="player_list"),
+    path("players/new/", players_views.player_create, name="player_create"),
+    path("players/<int:pk>/edit/", players_views.player_edit, name="player_edit"),
     path("account/", views.AccountView.as_view(), name="account"),
     path("password-reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path(

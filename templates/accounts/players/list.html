@@ -1,0 +1,29 @@
+{% extends "base_app.html" %}
+{% block title %}Players{% endblock %}
+{% block page_title %}Players{% endblock %}
+{% block page_meta %}Everyone in your league, with their account status.{% endblock %}
+{% block page_actions %}
+<a href="{% url 'player_create' %}" hx-get="{% url 'player_create' %}" hx-target="#player-dialog" hx-select="unset" hx-swap="innerHTML" hx-on::after-request="if (event.detail.successful) document.getElementById('player-dialog').showModal()" class="btn">Add player</a>
+{% endblock %}
+{% block content %}
+<form method="get" action="{% url 'player_list' %}" role="search" class="mb-4 max-w-md" hx-get="{% url 'player_list' %}" hx-trigger="input changed delay:250ms, search" hx-target="#player-rows" hx-push-url="true" hx-swap="innerHTML">
+  <label class="grid gap-1 text-sm font-semibold text-ink">Search
+    <input type="search" name="q" value="{{ q }}" placeholder="Name or email" autocomplete="off" class="input w-full">
+  </label>
+</form>
+<div id="players-table" class="md:card md:overflow-hidden">
+  <table class="w-full text-sm max-md:block">
+    <thead class="max-md:hidden">
+      <tr class="border-b border-border text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <th scope="col" class="px-4 py-3">Name</th>
+        <th scope="col" class="px-4 py-3">Email</th>
+        <th scope="col" class="px-4 py-3">Account</th>
+        <th scope="col" class="px-4 py-3">Teams</th>
+        <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody id="player-rows" class="max-md:grid max-md:gap-3">{% include "accounts/players/_rows.html" %}</tbody>
+  </table>
+</div>
+<dialog id="player-dialog" class="m-auto w-[480px] max-w-full overflow-y-auto rounded-[14px] border-0 bg-card p-0 text-foreground backdrop:bg-ink/50 max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"></dialog>
+{% endblock %}

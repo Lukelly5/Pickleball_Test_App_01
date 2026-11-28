@@ -1,0 +1,13 @@
+<div class="card grid gap-4 p-4 md:p-5 max-md:flex max-md:min-h-full max-md:flex-col max-md:rounded-none max-md:border-0">
+  <div class="flex items-center justify-between gap-3">
+    <p class="text-base font-extrabold text-ink">{% if player %}Edit player{% else %}Add player{% endif %}</p>
+    {% if live %}<button type="button" hx-on:click="document.getElementById('player-dialog').close()" class="text-sm font-semibold text-brand">Cancel</button>{% else %}<a href="{% url 'player_list' %}" class="text-sm font-semibold text-brand">Cancel</a>{% endif %}
+  </div>
+  {% if player %}{% url 'player_edit' player.pk as action %}{% else %}{% url 'player_create' as action %}{% endif %}
+  <form method="post" action="{{ action }}" class="form grid gap-5" novalidate{% if live %} hx-post="{{ action }}" hx-target="#player-dialog" hx-select="unset" hx-swap="innerHTML"{% endif %}>
+    {% csrf_token %}
+    {% include "components/form_field.html" with field=form.name only %}
+    {% include "components/form_field.html" with field=form.email only %}
+    <div><button type="submit" class="btn">{% if player %}Save{% else %}Add player{% endif %}</button></div>
+  </form>
+</div>
