@@ -139,13 +139,13 @@ def basics_step(request, event: Event | None, step: str = "basics"):
     mode = _mode(event)
     locked = mode != "open"
     if request.method != "POST":
-        form = _read_only(BasicsForm(instance=event, locked=locked), mode)
+        form = _read_only(BasicsForm(instance=event, mode=mode), mode)
         return render(request, template, frame_context(event, step, form=form))
     if mode == "completed":  # Read-only: Next and Back only navigate.
         return redirect(destination(event, step, request.POST.get("nav", "next")))
     before = (event.start_date, event.courts, event.weeks.count()) if event else None
     title_name = event.name if event else None
-    form = BasicsForm(request.POST, instance=event, locked=locked)
+    form = BasicsForm(request.POST, instance=event, mode=mode)
     if form.is_valid():
         try:
             if event is None:

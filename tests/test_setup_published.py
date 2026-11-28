@@ -271,3 +271,17 @@ def test_junk_delete_param_is_ignored(client, setup):
     publish(event)
     for junk in ("x", "99999"):
         assert client.get(f"/events/{event.pk}/setup/teams/?flight={flight.pk}&delete={junk}").status_code == 200
+
+
+def test_weeks_hint_matches_mode(client, setup):
+    event, _ = setup
+    published_hint = "This league is published, so the weeks can't change."
+    completed_hint = "This league is completed, so the weeks can't change."
+    html = page(client, event, "basics")
+    assert published_hint not in html and completed_hint not in html
+    publish(event)
+    html = page(client, event, "basics")
+    assert published_hint in html and "Scores have been entered" not in html
+    complete(event)
+    html = page(client, event, "basics")
+    assert completed_hint in html and published_hint not in html

@@ -7,7 +7,7 @@ from django.db import transaction
 from django.urls import reverse
 
 from .models import Division, Event, Flight, Player, Team, TeamMember
-from .setup import active_teams, effective_plan, plan_grid
+from .setup import SetupMode, active_teams, effective_plan, plan_grid
 
 
 class BasicsForm(forms.ModelForm):
@@ -21,16 +21,20 @@ class BasicsForm(forms.ModelForm):
 
     field_order = ["name", "start_date", "weeks", "courts"]
 
-    def __init__(self, *args, locked: bool = False, **kwargs):
+    def __init__(self, *args, mode: SetupMode = "open", **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["weeks"].initial = self.instance.weeks.count() if self.instance.pk else 4
         if not self.instance.pk:
             self.fields["courts"].initial = 2
-        if locked:
+        if mode != "open":
             for name, field in self.fields.items():
                 if name != "name":
                     field.disabled = True
-            self.fields["weeks"].help_text = "Scores have been entered, so the weeks can't change."
+            self.fields["weeks"].help_text = (
+                "This league is completed, so the weeks can't change."
+                if mode == "completed"
+                else "This league is published, so the weeks can't change."
+            )
 
 
 class ScoringForm(forms.ModelForm):
