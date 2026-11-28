@@ -1,4 +1,4 @@
-Hi,
+{% autoescape off %}Hi,
 
 {{ inviter }} invited you to join {{ organization }} on Stryde.
 Use this link to set a password and get started:
@@ -8,3 +8,4 @@ Use this link to set a password and get started:
 This link expires in 7 days.
 
 — Stryde
+{% endautoescape %}

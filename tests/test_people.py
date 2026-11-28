@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.core import mail
 from django.test import Client, RequestFactory
 from django.utils import timezone
@@ -68,6 +69,19 @@ def test_send_invite_one_mail_with_link(org, request_):
     assert msg.to == ["sam@x.com"]
     assert invite_url(request_, invite) in msg.body
     assert "7 days" in msg.body
+
+
+def test_send_invite_body_is_not_html_escaped(request_):
+    org = Organization.objects.create(name="Smith & Sons O'Brien League")
+    send_invite(request_, issue_invite(org, "sam@x.com", "player"))
+    body = mail.outbox[0].body
+    assert "Smith & Sons O'Brien League" in body
+    assert "&amp;" not in body and "&#x27;" not in body
+
+
+def test_send_invite_uses_default_from_email(org, request_):
+    send_invite(request_, issue_invite(org, "sam@x.com", "player"))
+    assert mail.outbox[0].from_email == settings.DEFAULT_FROM_EMAIL
 
 
 def test_status_active_linked(org):
