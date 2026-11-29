@@ -41,7 +41,7 @@
           {% if team.results %}
           <ul class="mt-2 grid gap-1 text-sm tabular-nums">
             {% for r in team.results %}
-            <li>Wk{{ r.week_no }} {% if r.won %}W{% else %}L{% endif %}
+            <li>{% if not event.is_tournament %}Wk{{ r.week_no }} {% endif %}{% if r.won %}W{% else %}L{% endif %}
               {% if r.forfeit %}<span data-forfeit>F</span>{% else %}{% for f, a in r.games %}{{ f }}–{{ a }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
               vs {{ r.opponent }}</li>
             {% endfor %}

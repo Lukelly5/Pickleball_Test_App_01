@@ -6,7 +6,7 @@
 <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Next up</h2>
 {% if next_up %}
 <section class="card mb-6 grid gap-3 px-4 py-4">
-  <p class="text-sm font-semibold text-muted-foreground">{{ next_up.event_name }} · Week {{ next_up.week_no }} · {% if next_up.tonight %}Tonight{% else %}{{ next_up.day|date:"D j M" }}{% endif %}</p>
+  <p class="text-sm font-semibold text-muted-foreground">{{ next_up.event_name }}{% if not next_up.tournament %} · Week {{ next_up.week_no }}{% endif %} · {% if next_up.tonight %}Tonight{% else %}{{ next_up.day|date:"D j M" }}{% endif %}</p>
   <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Round {{ next_up.round_no }} · Court {{ next_up.court_no }} · {{ next_up.flight_name }}</p>
   <p class="font-display text-lg font-bold text-ink">vs {{ next_up.opponent }}</p>
   <a href="{{ next_up.url }}" class="btn w-full text-ink sm:w-auto">View schedule</a>

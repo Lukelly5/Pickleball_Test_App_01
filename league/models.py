@@ -144,6 +144,15 @@ class Event(models.Model):
                 self.game_minutes = 15
 
     @property
+    def is_tournament(self) -> bool:
+        return self.type == self.Type.TOURNAMENT
+
+    @property
+    def fit_game_minutes(self) -> int:
+        """Game length for the fit check; unset means the 15-minute default (A2)."""
+        return self.game_minutes or 15
+
+    @property
     def is_visible(self) -> bool:
         """Players can see the schedule."""
         return self.status in (self.Status.PUBLISHED, self.Status.COMPLETED)

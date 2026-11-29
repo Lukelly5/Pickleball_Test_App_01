@@ -1,8 +1,37 @@
 {% if dry_run_error %}
 <p role="alert" class="rounded-[10px] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{{ dry_run_error }}</p>
 {% endif %}
+{% if fit %}
+<p role="status" data-fit="{% if fit.fits %}fits{% elif fit.fits is None %}waiting{% else %}over{% endif %}" class="rounded-[10px] border px-3 py-2 text-sm font-semibold {% if fit.fits is False %}border-warn/30 bg-warn-bg text-warn{% else %}border-border text-ink{% endif %}">{{ fit.message }}</p>
+{% endif %}
 {% for card in cards %}
 {% with view=card.view %}
+{% if tournament %}
+<section class="grid gap-3 rounded-[10px] border border-border p-4">
+  <div class="flex items-center justify-between gap-3">
+    <h3 class="font-extrabold text-ink">{{ view.flight.name }}</h3>
+    <p class="text-sm text-muted-foreground">{{ view.team_count }} team{{ view.team_count|pluralize }}</p>
+  </div>
+  {% if view.blocker %}
+  <p role="alert" class="text-sm text-danger">{{ view.blocker }}</p>
+  {% else %}
+  <div class="grid gap-1">
+    <label for="{{ card.games_id }}" class="text-sm font-semibold text-ink">Games per team</label>
+    <div class="flex flex-wrap items-center gap-3">
+      {% if card.inputs %}
+      <input type="number" min="1" max="20" id="{{ card.games_id }}" name="{{ card.games_name }}" value="{{ card.games_value }}" class="w-20 rounded-[10px] border border-border px-2 py-1 text-center">
+      {% else %}
+      <span id="{{ card.games_id }}" class="text-sm text-ink">{{ card.games_value }}</span>
+      {% endif %}
+      {% if card.round_robin %}<span class="text-sm text-muted-foreground">Full round robin: {{ card.round_robin }}</span>{% endif %}
+    </div>
+  </div>
+  {% for error in card.games_errors %}<p class="text-sm text-danger">{{ error }}</p>{% endfor %}
+  {% endif %}
+  {% if view.summary %}<p class="text-sm font-semibold text-ink">{{ view.summary }}</p>{% endif %}
+  {% for note in view.notes %}<p class="text-xs text-warn">{{ note }}</p>{% endfor %}
+</section>
+{% else %}
 <section class="grid gap-3 rounded-[10px] border border-border p-4">
   <div class="flex items-center justify-between gap-3">
     <h3 class="font-extrabold text-ink">{{ view.flight.name }}</h3>
@@ -54,6 +83,7 @@
   {% if view.summary %}<p class="text-sm font-semibold text-ink">{{ view.summary }}</p>{% endif %}
   {% for note in view.notes %}<p class="text-xs text-warn">{{ note }}</p>{% endfor %}
 </section>
+{% endif %}
 {% endwith %}
 {% empty %}
 {% url 'event_setup_step' event.pk 'flights' as flights_url %}

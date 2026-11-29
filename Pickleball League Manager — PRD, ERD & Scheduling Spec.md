@@ -566,7 +566,7 @@ Suggested stack: Django + Django templates + HTMX for in-place updates (swap, sc
 - [x] P6 Standings (computed from scores, sorted by win percentage)
 - [x] P7 Teams tab with withdraw
 - [x] P9 Players directory, P10 Admins, P11 My Games
-- [ ] Tournament variant of the wizard with fit check (only after the league path works end to end)
+- [x] Tournament variant of the wizard with fit check (only after the league path works end to end)
 - [x] Seed script: one league (3 divisions × 2 flights, 4–6 teams each, 4 weeks) and one tournament, so the demo never starts empty
 
 ### Phase 2–3 hooks already in the design

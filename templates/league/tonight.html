@@ -5,14 +5,14 @@
 {% if playing %}
 <ul class="card divide-y divide-border p-0">
   {% for event, week in playing %}
-  <li><a href="{% url 'event_schedule' event.pk %}?view=tonight" class="block px-4 py-3 font-semibold text-ink hover:text-brand">{{ event.name }} · Week {{ week.number }}</a></li>
+  <li><a href="{% url 'event_schedule' event.pk %}?view=tonight" class="block px-4 py-3 font-semibold text-ink hover:text-brand">{{ event.name }}{% if not event.is_tournament %} · Week {{ week.number }}{% endif %}</a></li>
   {% endfor %}
 </ul>
 {% else %}
 {% include "components/empty_state.html" with icon="moon" message="No games tonight." only %}
 {% if next_night %}
 <p class="mt-4 text-sm text-muted-foreground">
-  <a href="{% url 'event_schedule' next_night.event.pk %}?week={{ next_night.week.number }}" class="font-semibold text-ink hover:text-brand">Next game night: {{ next_night.event.name }} · {{ next_night.day }} · Week {{ next_night.week.number }}</a>
+  <a href="{% url 'event_schedule' next_night.event.pk %}?week={{ next_night.week.number }}" class="font-semibold text-ink hover:text-brand">Next game night: {{ next_night.event.name }} · {{ next_night.day }}{% if not next_night.event.is_tournament %} · Week {{ next_night.week.number }}{% endif %}</a>
 </p>
 {% endif %}
 {% endif %}

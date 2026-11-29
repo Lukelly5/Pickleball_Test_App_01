@@ -257,7 +257,11 @@ def build_page(
         flights=flights,
         rounds=rounds,
         has_matches=has_matches,
-        heading=f"Tonight — Week {week.number} · all flights" if state.tonight and week else "",
+        heading=(
+            ("Today · all flights" if event.is_tournament else f"Tonight — Week {week.number} · all flights")
+            if state.tonight and week
+            else ""
+        ),
         next_night=next_game_night(weeks, today) if state.tonight and week is None else None,
         empty_message=empty,
     )

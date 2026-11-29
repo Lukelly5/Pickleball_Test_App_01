@@ -43,6 +43,15 @@ After Generate, the schedule opens at `/events/<id>/preview/` (My Events links t
 - Publish asks first and is blocked while the setup inputs have changed since the schedule was made ("Regenerate first").
 - After publishing, setup allows only renames and player swaps (see "After publishing" above).
 
+## Tournaments
+
+My Events has Create league and Create tournament. A tournament uses the same five steps, with these differences:
+
+- Basics asks for a date, a time window and a game length (default 15 minutes) instead of weeks.
+- Games plan has one "games per team" number per flight, starting at a full round robin.
+- A fit check above the flights updates as you type. For example: "28 games need 7 rounds on 4 courts (~1h 45m). Your 60-minute window fits 4 rounds. Add courts, extend the window, or lower games per team to 4." It only warns. Generate still works, and a warning toast repeats the message.
+- Schedule, preview, standings and score pages drop the "Week 1" labels.
+
 ## Event page and share link
 
 Publishing opens the event page at `/events/<id>/schedule/`, with Schedule, Standings, Teams and Settings tabs.

@@ -100,7 +100,7 @@ def plan_views(
                 for week in sorted(report.games_by_week):
                     g = max((report.games_by_week[week][t] for t in ids), default=0)
                     r = rounds.get(week, 0)
-                    if g > 0 and r > g:
+                    if g > 0 and r > g and not event.is_tournament:
                         long_notes.append(
                             f"Week {week}: each team plays {_s(g, 'game')}. "
                             f"On {_s(event.courts, 'court')} that takes {r} rounds."
@@ -118,3 +118,35 @@ def plan_views(
         for flight, n, plan, grid, blocker, notes, empty in partial
     ]
     return views, error
+
+
+@dataclass(frozen=True)
+class FitView:
+    message: str
+    fits: bool | None  # None while the check can't run yet
+
+
+WAITING = "The fit check runs once every flight is ready."
+
+
+def fit_view(event: Event, views: list[FlightPlanView]) -> FitView | None:
+    """The tournament's live fit check over every flight's current plan. Never blocks."""
+    if not event.is_tournament or not views:
+        return None
+    if not event.window_minutes:
+        return FitView("Set a time window on Basics to see whether the day fits.", None)
+    if any(v.blocker for v in views):
+        return FitView(WAITING, None)
+    grids = {str(v.flight.pk): v.grid for v in views}
+    flights = [
+        dataclasses.replace(f, games_per_team_by_week=tuple(grids[f.id]))
+        for f in event_flights(event)
+        if f.id in grids
+    ]
+    try:
+        result = scheduler.check_fit(
+            flights, event.courts, event.fit_game_minutes, event.window_minutes
+        )
+    except scheduler.ScheduleError as exc:
+        return FitView(str(exc), None)
+    return FitView(scheduler.fit_message(result), result.fits)

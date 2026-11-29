@@ -41,7 +41,7 @@ def test_events_table(client, league):
     assert "Mar 2–Mar 23" in html and 'data-label="Flights"' in html
     assert 'data-status="draft"' in html and "Not Mine" not in html
     assert f'href="/events/{league.pk}/setup/"' in html  # draft league with no matches → setup
-    assert f'href="/events/{Event.objects.get(name="Old Cup").pk}/preview/"' in html  # draft tournament → P4
+    assert f'href="/events/{Event.objects.get(name="Old Cup").pk}/setup/"' in html  # draft tournament, no games → P3
 
 
 @pytest.mark.urls("tests.future_urls")
@@ -57,7 +57,7 @@ def test_rows_link_when_pages_exist(client, league):
                                  type="tournament", start_date=date(2027, 4, 1), courts=2)
     client.force_login(admin_of(league.organization))
     html = client.get("/events/").content.decode()
-    assert f'href="/events/{draft.pk}/preview/"' in html  # draft tournament → P4
+    assert f'href="/events/{draft.pk}/setup/"' in html  # draft tournament, no games → P3
     assert f'href="/events/{drafted.pk}/preview/"' in html  # draft league with matches → P4
     assert f'href="/events/{league.pk}/schedule/"' in html  # published → P5
     assert 'href="/events/new/"' in html  # Create button

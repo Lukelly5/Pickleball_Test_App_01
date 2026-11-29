@@ -14,27 +14,52 @@ class BasicsForm(forms.ModelForm):
     start_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     courts = forms.IntegerField(min_value=1, max_value=20)
     weeks = forms.IntegerField(min_value=1, max_value=20)
+    window_minutes = forms.IntegerField(
+        min_value=15, max_value=720, label="Time window (minutes)",
+        help_text="How long you have the courts for.",
+    )
+    game_minutes = forms.IntegerField(
+        min_value=5, max_value=60, required=False, label="Game length (minutes)",
+        help_text="An estimate. Leave blank for 15.",
+    )
 
     class Meta:
         model = Event
-        fields = ["name", "start_date", "courts"]
+        fields = ["name", "start_date", "courts", "window_minutes", "game_minutes"]
 
-    field_order = ["name", "start_date", "weeks", "courts"]
+    field_order = ["name", "start_date", "weeks", "courts", "window_minutes", "game_minutes"]
 
-    def __init__(self, *args, mode: SetupMode = "open", **kwargs):
+    def __init__(self, *args, mode: SetupMode = "open", kind: str = Event.Type.LEAGUE, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["weeks"].initial = self.instance.weeks.count() if self.instance.pk else 4
+        self.kind = self.instance.type if self.instance.pk else kind
+        if self.kind == Event.Type.TOURNAMENT:
+            del self.fields["weeks"]
+            self.fields["start_date"].label = "Date"
+            if not self.instance.pk:
+                self.fields["window_minutes"].initial = 120
+                self.fields["game_minutes"].initial = 15
+        else:
+            del self.fields["window_minutes"], self.fields["game_minutes"]
+            self.fields["weeks"].initial = self.instance.weeks.count() if self.instance.pk else 4
         if not self.instance.pk:
             self.fields["courts"].initial = 2
         if mode != "open":
             for name, field in self.fields.items():
                 if name != "name":
                     field.disabled = True
-            self.fields["weeks"].help_text = (
-                "This league is completed, so the weeks can't change."
-                if mode == "completed"
-                else "This league is published, so the weeks can't change."
-            )
+            if "weeks" in self.fields:
+                self.fields["weeks"].help_text = (
+                    "This league is completed, so the weeks can't change."
+                    if mode == "completed"
+                    else "This league is published, so the weeks can't change."
+                )
+
+    def clean_game_minutes(self):
+        return self.cleaned_data.get("game_minutes") or 15
+
+    @property
+    def week_count(self) -> int:
+        return 1 if self.kind == Event.Type.TOURNAMENT else self.cleaned_data["weeks"]
 
 
 class ScoringForm(forms.ModelForm):
@@ -282,6 +307,27 @@ class FlightGamesForm(forms.Form):
         return plan, list(self.flight.games_per_team_by_week)
 
 
+class TournamentGamesForm(forms.Form):
+    """One tournament flight's single games-per-team number."""
+
+    games = forms.IntegerField(min_value=1, max_value=20, label="Games per team")
+
+    def __init__(self, flight: Flight, weeks: int = 1, data=None):
+        self.flight = flight
+        self.weeks = 1
+        n = active_teams(flight).count()
+        self.round_robin = plan_grid("once", n, 1, [])
+        stored = list(flight.games_per_team_by_week)
+        current = plan_grid(effective_plan(flight, n, 1), n, 1, stored)
+        super().__init__(
+            data, prefix=f"f{flight.pk}", initial={"games": current[0] if current else 1}
+        )
+
+    def override(self) -> tuple[str, list[int]]:
+        games = self.cleaned_data["games"]
+        return ("once" if [games] == self.round_robin else "custom"), [games]
+
+
 class GamesForm:
     """The games step: one sub-form per flight."""
 
@@ -293,7 +339,8 @@ class GamesForm:
             .select_related("division__event__organization")
             .order_by("division__pk", "pk")
         )
-        self.forms = [FlightGamesForm(f, weeks, data) for f in flights]
+        sub = TournamentGamesForm if event.is_tournament else FlightGamesForm
+        self.forms = [sub(f, weeks, data) for f in flights]
         self.bound = data is not None
 
     def is_valid(self) -> bool:
@@ -314,6 +361,8 @@ class GamesForm:
                 continue
             if f.is_valid():
                 result[f.flight.pk] = f.override()
+            elif isinstance(f, TournamentGamesForm):
+                continue
             elif f.data.get(f"{f.prefix}-plan") == "custom":
                 grid = []
                 for week in range(1, f.weeks + 1):

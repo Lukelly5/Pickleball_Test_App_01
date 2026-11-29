@@ -160,8 +160,16 @@ def event_preview_regenerate(request, pk: int):
         messages.error(request, str(exc))
     else:
         games = len(schedule.matches)
-        weeks = len({m.week for m in schedule.matches})
-        messages.success(request, regenerated_message(games, weeks))
+        if event.is_tournament:
+            rounds = max((m.round_no for m in schedule.matches), default=0)
+            messages.success(
+                request,
+                f"Schedule regenerated · {games} {'game' if games == 1 else 'games'} · "
+                f"{rounds} {'round' if rounds == 1 else 'rounds'}",
+            )
+        else:
+            weeks = len({m.week for m in schedule.matches})
+            messages.success(request, regenerated_message(games, weeks))
     return redirect(_preview_url(event, state))
 
 

@@ -4,7 +4,10 @@
 {% block page_title %}My Events{% endblock %}
 {% block page_actions %}
 {% url 'event_create' as create_url %}
-{% if create_url and events %}<a href="{{ create_url }}" class="btn">{% icon "plus" class="size-4" %} Create</a>{% endif %}
+{% if create_url and events %}
+<a href="{{ create_url }}?type=tournament" class="btn" data-variant="outline">{% icon "plus" class="size-4" %} Create tournament</a>
+<a href="{{ create_url }}" class="btn">{% icon "plus" class="size-4" %} Create league</a>
+{% endif %}
 {% endblock %}
 {% block content %}
 {% url 'event_create' as create_url %}
@@ -31,5 +34,6 @@
 </div>
 {% else %}
 {% include "components/empty_state.html" with icon="calendar-plus" message="No events yet. Create your first league or tournament." action_url=create_url action_label="Create" only %}
+{% if create_url %}<p class="mt-3 text-center text-sm"><a href="{{ create_url }}?type=tournament" class="font-semibold text-brand">Or create a tournament</a></p>{% endif %}
 {% endif %}
 {% endblock %}

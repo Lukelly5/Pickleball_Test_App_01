@@ -23,7 +23,7 @@
     </form>
   </section>
   <section class="card grid gap-3 p-5">
-    <h2 class="text-lg font-extrabold text-ink">Edit league</h2>
+    <h2 class="text-lg font-extrabold text-ink">Edit {{ event.get_type_display|lower }}</h2>
     <div><a href="{% url 'event_setup' event.pk %}" class="btn" data-variant="outline">Edit setup</a></div>
   </section>
 </div>

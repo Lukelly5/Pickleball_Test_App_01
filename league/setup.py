@@ -32,6 +32,14 @@ SetupMode = Literal["open", "published", "completed"]
 SetupChange = Literal["structure", "team", "details"]
 
 
+def published_locked(kind: str = "league") -> str:
+    return PUBLISHED_LOCKED.replace("This league", f"This {kind}")
+
+
+def completed_locked(kind: str = "league") -> str:
+    return COMPLETED_LOCKED.replace("This league", f"This {kind}")
+
+
 class SetupLocked(Exception):
     def __init__(self, message: str = PUBLISHED_LOCKED):
         super().__init__(message)
@@ -164,8 +172,9 @@ def editing(event: Event, change: SetupChange = "structure") -> Iterator[Event]:
     with transaction.atomic():
         locked = Event.objects.select_for_update().get(pk=event.pk)
         mode = setup_mode(locked)
+        kind = locked.get_type_display().lower()
         if mode == "completed":
-            raise SetupLocked(COMPLETED_LOCKED)
+            raise SetupLocked(completed_locked(kind))
         if mode == "published" and change == "structure":
-            raise SetupLocked(PUBLISHED_LOCKED)
+            raise SetupLocked(published_locked(kind))
         yield locked

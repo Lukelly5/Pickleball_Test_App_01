@@ -60,7 +60,7 @@ def test_access(client, admin):
         organization=Organization.objects.create(name="Other"))
     cup = make_event(name="Cup", type="tournament", window_minutes=120)
     assert client.get(f"/events/{other.pk}/setup/basics/").status_code == 404
-    assert client.get(f"/events/{cup.pk}/setup/basics/").status_code == 404
+    assert client.get(f"/events/{cup.pk}/setup/basics/").status_code == 200  # slice 8: tournaments use setup
     assert client.get(f"/events/{cup.pk}/setup/nonsense/").status_code == 404
     client.force_login(User.objects.create_user("p@example.com", "pw", organization=admin.organization))
     assert client.get("/events/new/").status_code == 403
@@ -91,4 +91,5 @@ def test_my_events_links(client, admin):
     make_event(name="Cup", type="tournament", window_minutes=120)
     html = client.get("/events/").content.decode()
     assert f'href="/events/{league.pk}/setup/"' in html
-    assert "/setup/" not in html.replace(f"/events/{league.pk}/setup/", "")   # tournament row has no setup link
+    cup = Event.objects.get(name="Cup")
+    assert f'href="/events/{cup.pk}/setup/"' in html  # slice 8: a draft tournament links to setup too

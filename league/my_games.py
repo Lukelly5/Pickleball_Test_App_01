@@ -21,6 +21,7 @@ class NextUp:
     flight_name: str
     opponent: str
     url: str
+    tournament: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ def _next_up(teams: list[Team], today: date) -> NextUp | None:
         flight_name=match.flight.name,
         opponent=opponent.name,
         url=f"{reverse('event_schedule', args=[event.pk])}?week={match.week.number}&flight={match.flight_id}",
+        tournament=event.is_tournament,
     )
 
 

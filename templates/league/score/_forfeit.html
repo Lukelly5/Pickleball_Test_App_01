@@ -1,5 +1,5 @@
 <div class="card grid gap-4 p-4 md:p-5">
-  <p class="text-sm font-semibold text-muted-foreground">Wk {{ match.week.number }} · R{{ match.round_no }} · Court {{ match.court_no }}</p>
+  <p class="text-sm font-semibold text-muted-foreground">{% if not match.week.event.is_tournament %}Wk {{ match.week.number }} · {% endif %}R{{ match.round_no }} · Court {{ match.court_no }}</p>
   <form method="post" action="{% url 'match_forfeit' event.pk match.pk %}" class="grid gap-4"{% if live %} hx-post="{% url 'match_forfeit' event.pk match.pk %}" hx-target="#score-sheet" hx-select="unset" hx-swap="innerHTML"{% endif %}>{% csrf_token %}
     <fieldset class="grid gap-2">
       <legend class="mb-1 text-base font-extrabold text-ink">Which team forfeited?</legend>

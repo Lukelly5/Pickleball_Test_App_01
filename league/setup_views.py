@@ -16,11 +16,11 @@ from ui.nav import optional_reverse
 
 from .models import Event, Flight, Match, Player, Team
 from .scheduling import generate_event
-from .setup_preview import plan_views
+from .setup_preview import fit_view, plan_views
 from .setup import (
-    COMPLETED_LOCKED,
-    PUBLISHED_LOCKED,
     WITHDRAW_HINT,
+    completed_locked,
+    published_locked,
     active_teams,
     delete_team,
     refresh_grids,
@@ -48,10 +48,8 @@ from .setup_forms import (
 
 
 def setup_event(request, pk: int) -> Event:
-    """The event, only if it is a league in the admin's organization."""
-    return get_object_or_404(
-        Event, pk=pk, organization=request.user.organization, type=Event.Type.LEAGUE
-    )
+    """The event, only if it is in the admin's organization."""
+    return get_object_or_404(Event, pk=pk, organization=request.user.organization)
 
 
 def step_url(event: Event, step: str) -> str:
@@ -97,12 +95,19 @@ def _read_only(form, mode: SetupMode):
     return form
 
 
-def _lock_message(mode: SetupMode) -> str:
-    return COMPLETED_LOCKED if mode == "completed" else PUBLISHED_LOCKED
+def _kind(event: Event | None, kind: str = Event.Type.LEAGUE) -> str:
+    """"league" or "tournament", for wording."""
+    return event.type if event else kind
 
 
-def frame_context(event: Event | None, step: str, **extra) -> dict:
+def _lock_message(mode: SetupMode, event: Event | None = None) -> str:
+    kind = _kind(event)
+    return completed_locked(kind) if mode == "completed" else published_locked(kind)
+
+
+def frame_context(event: Event | None, step: str, kind: str = Event.Type.LEAGUE, **extra) -> dict:
     mode = _mode(event)
+    noun = _kind(event, kind)
     return {
         "event": event,
         "step": step,
@@ -113,8 +118,9 @@ def frame_context(event: Event | None, step: str, **extra) -> dict:
         "new": event is None,
         "mode": mode,
         "locked": mode != "open",
-        "lock_message": _lock_message(mode),
-        "page_title": "Create league" if event is None else f"Edit league · {event.name}",
+        "lock_message": _lock_message(mode, event),
+        "tournament": noun == Event.Type.TOURNAMENT,
+        "page_title": f"Create {noun}" if event is None else f"Edit {noun} · {event.name}",
         **extra,
     }
 
@@ -138,14 +144,16 @@ def basics_step(request, event: Event | None, step: str = "basics"):
     template = "league/setup/basics.html"
     mode = _mode(event)
     locked = mode != "open"
+    wanted = request.POST.get("type") or request.GET.get("type")
+    kind = Event.Type.TOURNAMENT if wanted == Event.Type.TOURNAMENT else Event.Type.LEAGUE
     if request.method != "POST":
-        form = _read_only(BasicsForm(instance=event, mode=mode), mode)
-        return render(request, template, frame_context(event, step, form=form))
+        form = _read_only(BasicsForm(instance=event, mode=mode, kind=kind), mode)
+        return render(request, template, frame_context(event, step, kind=kind, form=form))
     if mode == "completed":  # Read-only: Next and Back only navigate.
         return redirect(destination(event, step, request.POST.get("nav", "next")))
     before = (event.start_date, event.courts, event.weeks.count()) if event else None
     title_name = event.name if event else None
-    form = BasicsForm(request.POST, instance=event, mode=mode)
+    form = BasicsForm(request.POST, instance=event, mode=mode, kind=kind)
     if form.is_valid():
         try:
             if event is None:
@@ -160,17 +168,17 @@ def basics_step(request, event: Event | None, step: str = "basics"):
             return redirect(destination(event, step, request.POST.get("nav", "next")))
     if event is not None and title_name is not None:
         event.name = title_name
-    return render(request, template, frame_context(event, step, form=form))
+    return render(request, template, frame_context(event, step, kind=kind, form=form))
 
 
 def _create(request, form: BasicsForm) -> Event:
     with transaction.atomic():
         event = form.save(commit=False)
         event.organization = request.user.organization
-        event.type = Event.Type.LEAGUE
+        event.type = form.kind
         event.setup_step = 1
         event.save()
-        set_weeks(event, form.cleaned_data["weeks"])
+        set_weeks(event, form.week_count)
     return event
 
 
@@ -178,7 +186,7 @@ def _save_basics(event: Event, step: str, form: BasicsForm, before: tuple) -> No
     with editing(event) as row:
         form.instance.setup_step = max(row.setup_step, STEPS.index(step) + 1)
         form.save()
-        weeks = form.cleaned_data["weeks"]
+        weeks = form.week_count
         if (form.instance.start_date, weeks) != (before[0], before[2]):
             set_weeks(form.instance, weeks)
         if (form.instance.start_date, form.instance.courts, weeks) != before:
@@ -356,7 +364,7 @@ def teams_step(request, event: Event, step: str = "teams"):
                 if mode != "open":
                     team.refresh_from_db(fields=["withdrawn_at"])
                     if team.withdrawn_at is not None:
-                        raise SetupLocked(PUBLISHED_LOCKED)
+                        raise SetupLocked(published_locked(row.type))
                 form.save()
                 if mode == "open":  # Locked edits keep the team count and the games as they are.
                     if form.roster_changed:
@@ -428,12 +436,29 @@ def player_search(request, pk):
     )
 
 
+def _tournament_card(sub, view, locked: bool) -> dict:
+    field = sub["games"]
+    value = field.value() if sub.is_bound else (view.grid[0] if view.grid else 1)
+    return {
+        "view": view,
+        "games_name": field.html_name,
+        "games_id": field.id_for_label,
+        "games_value": value,
+        "games_errors": field.errors if sub.is_bound else [],
+        "round_robin": sub.round_robin[0] if sub.round_robin else None,
+        "inputs": not locked and view.blocker is None,
+    }
+
+
 def _cards(form: GamesForm, views, locked: bool) -> list[dict]:
     """Template data per flight: plan radios and week cells (typed values when the form is bound)."""
     by_flight = {v.flight.pk: v for v in views}
     cards = []
     for sub in form.forms:
         view = by_flight[sub.flight.pk]
+        if form.event.is_tournament:
+            cards.append(_tournament_card(sub, view, locked))
+            continue
         plan = sub["plan"].value() if form.bound else view.plan
         seed = view.grid or [1] * sub.weeks
         custom = plan == "custom"
@@ -469,6 +494,7 @@ def _games_context(event: Event, form: GamesForm, step: str = "games", **extra) 
         step,
         form=form,
         cards=_cards(form, views, locked),
+        fit=fit_view(event, views),
         dry_run_error=error,
         has_matches=Match.objects.filter(flight__division__event=event).exists(),
         **extra,
@@ -502,7 +528,7 @@ def _save_games(event: Event, form: GamesForm) -> None:
 
 
 def _locked_refusal(request, event: Event):
-    messages.error(request, _lock_message(setup_mode(event)))
+    messages.error(request, _lock_message(setup_mode(event), event))
     return redirect(step_url(event, "games"))
 
 
@@ -568,13 +594,30 @@ def event_generate(request, pk):
         messages.error(request, str(exc))
         return render(request, template, _games_context(event, fresh))
     games = len(schedule.matches)
-    weeks = event.weeks.count()
+    if event.is_tournament:
+        _tournament_toasts(request, event, schedule, views)
+    else:
+        weeks = event.weeks.count()
+        messages.success(
+            request,
+            f"Schedule drafted · {games} {'game' if games == 1 else 'games'} over "
+            f"{weeks} {'week' if weeks == 1 else 'weeks'}",
+        )
+    return redirect(optional_reverse("event_preview", event.pk) or reverse("event_list"))
+
+
+def _tournament_toasts(request, event: Event, schedule, views) -> None:
+    games = len(schedule.matches)
+    rounds = max((m.round_no for m in schedule.matches), default=0)
+    minutes = rounds * event.fit_game_minutes
     messages.success(
         request,
-        f"Schedule drafted · {games} {'game' if games == 1 else 'games'} over "
-        f"{weeks} {'week' if weeks == 1 else 'weeks'}",
+        f"Schedule drafted · {games} {'game' if games == 1 else 'games'} · "
+        f"{rounds} {'round' if rounds == 1 else 'rounds'} (about {scheduler.duration_text(minutes)})",
     )
-    return redirect(optional_reverse("event_preview", event.pk) or reverse("event_list"))
+    fit = fit_view(event, views)
+    if fit is not None and fit.fits is False:
+        messages.warning(request, fit.message)
 
 
 def placeholder_step(request, event: Event, step: str):

@@ -83,7 +83,8 @@ def check_fit(
     )
 
 
-def _duration(minutes: int) -> str:
+def duration_text(minutes: int) -> str:
+    """"1h 45m", "2h", "45m"."""
     hours, rest = divmod(minutes, 60)
     if hours and rest:
         return f"{hours}h {rest}m"
@@ -109,7 +110,7 @@ def fit_message(result: FitResult) -> str:
     if result.fits:
         return (
             f"{games} · {rounds} on {courts} · "
-            f"about {_duration(result.minutes)}. "
+            f"about {duration_text(result.minutes)}. "
             f"Fits your {_window(result.window_minutes)} window."
         )
     if result.rounds_that_fit == 0:
@@ -124,6 +125,6 @@ def fit_message(result: FitResult) -> str:
     need = "needs" if result.games == 1 else "need"
     return (
         f"{games} {need} {rounds} on {courts} "
-        f"(~{_duration(result.minutes)}). Your {_window(result.window_minutes)} window "
+        f"(~{duration_text(result.minutes)}). Your {_window(result.window_minutes)} window "
         f"fits {_count(result.rounds_that_fit, 'round')}. {advice}"
     )
