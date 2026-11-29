@@ -61,6 +61,7 @@ def _team_post(team, rows):
     data = {
         "flight": team.flight_id,
         "name": team.name,
+        "seed": team.seed,
         "members-TOTAL_FORMS": len(rows),
         "members-INITIAL_FORMS": sum(1 for m, _ in rows if m),
         "members-MIN_NUM_FORMS": 2,
