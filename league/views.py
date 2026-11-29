@@ -2,13 +2,15 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Exists, Max, Min, OuterRef
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.permissions import admin_required
 from accounts.roles import player_for
 from ui.nav import optional_reverse
 
 from .display import date_range
-from .models import Event, Match, Team
+from .models import Event, Match
+from .my_games import my_games_page
 
 
 def _row_link(event) -> str | None:
@@ -46,14 +48,8 @@ def event_list(request):
 
 @login_required
 def my_games(request):
-    """My Games (P11, first version): the player's teams in events that aren't drafts."""
-    player = player_for(request.user)
-    teams = []
-    if player is not None:
-        teams = list(
-            Team.objects.filter(members__player=player)
-            .exclude(flight__division__event__status=Event.Status.DRAFT)
-            .select_related("flight__division__event")
-            .order_by("-flight__division__event__start_date", "name")
-        )
-    return render(request, "league/my_games.html", {"teams": teams})
+    """P11 My Games: the player's next game and a record card per team."""
+    next_up, teams = my_games_page(
+        player_for(request.user), request.user.organization_id, timezone.localdate()
+    )
+    return render(request, "league/my_games.html", {"next_up": next_up, "teams": teams})
