@@ -89,6 +89,10 @@ class Event(models.Model):
         BEST_OF_3 = "best_of_3", "Best of 3"
         BEST_OF_5 = "best_of_5", "Best of 5"
 
+    class Format(models.TextChoices):
+        POOLS = "pools", "Pool play, then bracket"
+        BRACKET = "bracket", "Straight bracket"
+
     class PointsToWin(models.IntegerChoices):
         ELEVEN = 11, "11"
         FIFTEEN = 15, "15"
@@ -115,6 +119,10 @@ class Event(models.Model):
     game_minutes = models.PositiveIntegerField(null=True, blank=True)
     schedule_stale = models.BooleanField(default=False)
     setup_step = models.PositiveSmallIntegerField(default=0)
+    tournament_format = models.CharField(
+        max_length=8, choices=Format.choices, blank=True, default=""
+    )
+    third_place = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -231,6 +239,7 @@ class Flight(models.Model):
         max_length=6, choices=Plan.choices, blank=True, default=Plan.CUSTOM
     )
     games_per_team_by_week = models.JSONField(default=list, blank=True)
+    advance_per_pool = models.PositiveSmallIntegerField(default=4)
 
     class Meta:
         constraints = [
@@ -263,9 +272,28 @@ class Flight(models.Model):
             )
 
 
+class Pool(models.Model):
+    flight = models.ForeignKey(Flight, on_delete=models.CASCADE, related_name="pools")
+    name = models.CharField(max_length=2)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["flight", "name"], name="unique_pool_name_per_flight")
+        ]
+
+    def __str__(self):
+        return f"{self.flight.name} · Pool {self.name}"
+
+
 class Team(models.Model):
     flight = models.ForeignKey(Flight, on_delete=models.CASCADE, related_name="teams")
     name = models.CharField(max_length=120)
+    pool = models.ForeignKey(
+        Pool, null=True, blank=True, on_delete=models.SET_NULL, related_name="teams"
+    )
+    seed = models.PositiveSmallIntegerField(default=0)
     withdrawn_at = models.DateTimeField(null=True, blank=True)
     players = models.ManyToManyField(Player, through="TeamMember", related_name="teams")
 
@@ -339,12 +367,33 @@ class Match(models.Model):
         CANCELLED = "cancelled", "Cancelled"
         VOID = "void", "Void"
 
+    class Stage(models.TextChoices):
+        POOL = "pool", "Pool"
+        BRACKET = "bracket", "Bracket"
+
     flight = models.ForeignKey(Flight, on_delete=models.CASCADE, related_name="matches")
     week = models.ForeignKey(Week, on_delete=models.CASCADE, related_name="matches")
     round_no = models.PositiveSmallIntegerField()
     court_no = models.PositiveSmallIntegerField()
-    team_a = models.ForeignKey(Team, on_delete=models.RESTRICT, related_name="+")
-    team_b = models.ForeignKey(Team, on_delete=models.RESTRICT, related_name="+")
+    team_a = models.ForeignKey(
+        Team, null=True, blank=True, on_delete=models.RESTRICT, related_name="+"
+    )
+    team_b = models.ForeignKey(
+        Team, null=True, blank=True, on_delete=models.RESTRICT, related_name="+"
+    )
+    stage = models.CharField(max_length=8, choices=Stage.choices, default=Stage.POOL)
+    bracket_round = models.PositiveSmallIntegerField(null=True, blank=True)
+    bracket_slot = models.PositiveSmallIntegerField(null=True, blank=True)
+    next_match = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    next_side = models.CharField(max_length=1, blank=True)
+    loser_next_match = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    loser_next_side = models.CharField(max_length=1, blank=True)
+    source_a = models.CharField(max_length=24, blank=True)
+    source_b = models.CharField(max_length=24, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
     winner = models.ForeignKey(
         Team, null=True, blank=True, on_delete=models.RESTRICT, related_name="+"
@@ -376,7 +425,20 @@ class Match(models.Model):
             models.UniqueConstraint(
                 fields=["week", "round_no", "court_no"], name="one_match_per_court_per_round"
             ),
+            models.CheckConstraint(
+                condition=models.Q(stage="bracket")
+                | (models.Q(team_a__isnull=False) & models.Q(team_b__isnull=False)),
+                name="pool_match_has_teams",
+            ),
         ]
+
+    @property
+    def is_bracket(self) -> bool:
+        return self.stage == self.Stage.BRACKET
+
+    @property
+    def has_teams(self) -> bool:
+        return self.team_a_id is not None and self.team_b_id is not None
 
     def __str__(self):
         return (

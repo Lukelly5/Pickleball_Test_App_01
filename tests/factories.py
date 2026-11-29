@@ -1,7 +1,7 @@
 from datetime import date
 
 from accounts.models import Organization, User
-from league.models import Division, Event, Flight, GameScore, Player, Team, TeamMember
+from league.models import Division, Event, Flight, GameScore, Player, Pool, Team, TeamMember
 
 
 def make_event(name="Spring Tuesday League", weeks=4, courts=2, **fields):
@@ -16,6 +16,30 @@ def make_event(name="Spring Tuesday League", weeks=4, courts=2, **fields):
     )
     event.set_week_count(weeks)
     return event
+
+
+def make_tournament(
+    name="Shootout", courts=4, window=180, game_minutes=15, fmt="pools", third_place=False, **fields
+):
+    org, _ = Organization.objects.get_or_create(name="Waco Regional")
+    event = Event.objects.create(
+        organization=org,
+        name=name,
+        type=Event.Type.TOURNAMENT,
+        start_date=date(2027, 3, 13),
+        courts=courts,
+        window_minutes=window,
+        game_minutes=game_minutes,
+        tournament_format=fmt,
+        third_place=third_place,
+        **fields,
+    )
+    event.set_week_count(1)
+    return event
+
+
+def add_pool(flight, name, order=0):
+    return Pool.objects.create(flight=flight, name=name, order=order)
 
 
 def add_player(org, name, email=""):

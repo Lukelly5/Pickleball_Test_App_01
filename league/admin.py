@@ -13,6 +13,7 @@ from league.models import (
     Invite,
     Match,
     Player,
+    Pool,
     Team,
     TeamMember,
     Week,
@@ -99,6 +100,11 @@ class FlightAdmin(admin.ModelAdmin):
     inlines = [TeamInline]
 
 
+@admin.register(Pool)
+class PoolAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "flight", "order")
+
+
 @admin.register(Team)
 class TeamAdmin(admin.ModelAdmin):
     list_display = ("name", "flight", "withdrawn_at")
@@ -123,6 +129,6 @@ class WeekAdmin(admin.ModelAdmin):
 
 @admin.register(Match)
 class MatchAdmin(admin.ModelAdmin):
-    list_display = ("week", "round_no", "court_no", "flight", "team_a", "team_b", "status")
+    list_display = ("week", "round_no", "court_no", "flight", "stage", "team_a", "team_b", "status")
     list_filter = ("status", "flight__division__event")
     inlines = [GameScoreInline]
