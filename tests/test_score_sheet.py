@@ -131,3 +131,12 @@ def test_live_form_restores_focus_across_swaps(client, league, m2):
     assert html.count("hx-on::before-swap") == 1
     no_js = client.get(score_url(m2)).content.decode()
     assert "hx-on::before-swap" not in no_js
+
+
+def test_phone_sheet_card_does_not_clip_sticky_save(client, league, m2):
+    # Basecoat's .card sets overflow:hidden, which stops the sticky Save bar from sticking
+    # when a long sheet scrolls on a phone. The card must opt out of clipping below md.
+    html = client.get(score_url(m2), **HX).content.decode()
+    card = html[html.index('class="card '):].split('"', 2)[1]
+    assert "max-md:overflow-visible" in card.split()
+    assert "sticky bottom-0" in html

@@ -1,4 +1,4 @@
-<div class="card grid gap-4 p-4 md:p-5 max-md:flex max-md:min-h-full max-md:flex-col max-md:rounded-none max-md:border-0">
+<div class="card grid gap-4 p-4 md:p-5 max-md:flex max-md:min-h-full max-md:flex-col max-md:rounded-none max-md:border-0 max-md:overflow-visible">
   <div class="flex items-center justify-between gap-3">
     {% if live %}<button type="button" hx-on:click="document.getElementById('score-sheet').close()" class="text-sm font-semibold text-brand">Cancel</button>{% else %}<a href="{{ week_url }}" class="text-sm font-semibold text-brand">Cancel</a>{% endif %}
     <p class="text-sm font-semibold text-muted-foreground">{% if not match.week.event.is_tournament %}Wk {{ match.week.number }} · {% endif %}R{{ match.round_no }} · Court {{ match.court_no }}</p>
