@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from scheduler.bracket import Bracket, place_brackets
 from scheduler.generate import generate
 from scheduler.pairings import weekly_rotations
 from scheduler.types import Flight, ScheduleError
@@ -18,10 +19,16 @@ class FitResult:
     suggested_games_per_team: int | None
 
 
-def _rounds_needed(flights: Sequence[Flight], courts: int) -> tuple[int, int]:
+def _rounds_needed(
+    flights: Sequence[Flight], courts: int, brackets: Sequence[Bracket] = ()
+) -> tuple[int, int]:
+    """Games and rounds for the whole day: pool games, then each flight's bracket."""
     schedule = generate(flights, courts)
-    rounds = max((m.round_no for m in schedule.matches), default=0)
-    return len(schedule.matches), rounds
+    placed = place_brackets(schedule, brackets, courts)
+    rounds = max(
+        [m.round_no for m in schedule.matches] + [r for r, _ in placed.values()], default=0
+    )
+    return len(schedule.matches) + len(placed), rounds
 
 
 def _fewest_rounds(flights: Sequence[Flight], courts: int) -> int:
@@ -40,7 +47,11 @@ def _fewest_rounds(flights: Sequence[Flight], courts: int) -> int:
 
 
 def check_fit(
-    flights: Sequence[Flight], courts: int, game_minutes: int, window_minutes: int
+    flights: Sequence[Flight],
+    courts: int,
+    game_minutes: int,
+    window_minutes: int,
+    brackets: Sequence[Bracket] = (),
 ) -> FitResult:
     if game_minutes < 1:
         raise ScheduleError("Game length must be at least 1 minute.")
@@ -53,12 +64,14 @@ def check_fit(
                 f"flight {flight.name} has {len(flight.games_per_team_by_week)}."
             )
 
-    games, rounds = _rounds_needed(flights, courts)
+    games, rounds = _rounds_needed(flights, courts, brackets)
     rounds_that_fit = window_minutes // game_minutes
     fits = rounds <= rounds_that_fit
 
     suggestion = None
-    if not fits:
+    # Only pool games can be cut; if the brackets alone overrun, there is nothing to lower.
+    bracket_only = _rounds_needed([], courts, brackets)[1]
+    if not fits and flights and bracket_only <= rounds_that_fit:
         largest = max(f.games_per_team_by_week[0] for f in flights)
         for cap in range(largest - 1, 0, -1):
             capped = [
@@ -67,7 +80,7 @@ def check_fit(
             ]
             if _fewest_rounds(capped, courts) > rounds_that_fit:
                 continue  # cannot fit, so there is no need to arrange it
-            if _rounds_needed(capped, courts)[1] <= rounds_that_fit:
+            if _rounds_needed(capped, courts, brackets)[1] <= rounds_that_fit:
                 suggestion = cap
                 break
 

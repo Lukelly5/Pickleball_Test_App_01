@@ -75,3 +75,38 @@ def test_suggestion_is_the_largest_number_of_games_that_fits(n, courts, window):
     fitting = [g for g in range(1, full) if fits(g)]
     assert not r.fits
     assert r.suggested_games_per_team == (max(fitting) if fitting else None)
+
+
+# --- brackets (Slice 9) -------------------------------------------------------
+
+from scheduler import build_bracket, pool_entrants  # noqa: E402
+
+
+def _seeds(n):
+    return [f"seed:{i}" for i in range(1, n + 1)]
+
+
+def test_fit_counts_bracket_rounds():
+    pools = [make_flight(4, [3], id="1:A", prefix="A"), make_flight(4, [3], id="1:B", prefix="B")]
+    bracket = build_bracket("1", pool_entrants(["A", "B"], 2), False)
+    r = check_fit(pools, courts=4, game_minutes=15, window_minutes=180, brackets=[bracket])
+    assert (r.games, r.rounds, r.fits) == (12 + 3, 3 + 2, True)
+
+
+def test_fit_bracket_only_no_flights():
+    r = check_fit([], 2, 15, 60, brackets=[build_bracket("1", _seeds(8), False)])
+    assert (r.games, r.rounds, r.fits) == (7, 4, True)
+
+
+def test_fit_bracket_alone_too_long_no_suggestion():
+    r = check_fit([], 2, 15, 45, brackets=[build_bracket("1", _seeds(8), False)])
+    assert r.fits is False and r.suggested_games_per_team is None
+    assert fit_message(r).endswith("Add courts or extend the window.")
+
+
+def test_fit_suggestion_lowers_pool_games_only():
+    pools = [make_flight(8, [7], id="1:A")]
+    bracket = build_bracket("1", pool_entrants(["A"], 4), False)
+    # 7 pool rounds + 2 bracket rounds = 9; a 6-round window fits at 4 pool games.
+    r = check_fit(pools, courts=4, game_minutes=15, window_minutes=90, brackets=[bracket])
+    assert (r.rounds, r.fits, r.suggested_games_per_team) == (9, False, 4)
