@@ -53,7 +53,7 @@ def test_walkthrough_invite_a_player(demo):
     url = f"/invite/{invite.token}/"
     assert fresh.get(url).status_code == 200
     r = fresh.post(url, {"new_password1": "Zq7-tidal-meadow-91", "new_password2": "Zq7-tidal-meadow-91"}, follow=True)
-    assert r.redirect_chain and "My Games" in text(r)
+    assert r.redirect_chain[-1][0] == "/me/" and "My Games" in text(r)
     assert User.objects.get(email=target.email).organization_id == target.organization_id
 
     assert badge(text(demo.get("/players/?q=Blake")), target.email) == "Active"
@@ -86,11 +86,41 @@ def test_walkthrough_add_and_remove_an_admin(demo):
 
 
 def test_walkthrough_my_games(demo):
-    demo.login(username="player@example.com", password=PASSWORD)
-    page = text(demo.get("/me/"))
-    assert "Next up" in page and "Tonight" in page
-    assert re.search(r"\d+–\d+", page)
+    from django.db.models import Q
+    from django.utils import timezone
+
+    me = Player.objects.get(email="player@example.com")
+    my_teams = list(me.teams.all())
+    mine = Q(team_a__in=my_teams) | Q(team_b__in=my_teams)
+
+    # Score one of their Week 1 games as admin so a record is not 0-0.
+    scored = Match.objects.filter(mine, week__number=1).order_by("pk").first()
+    demo.login(username="admin@example.com", password=PASSWORD)
+    url = f"/events/{scored.week.event_id}/matches/{scored.pk}/score/"
+    assert demo.post(url, {"g1a": "11", "g1b": "5", "g2a": "11", "g2b": "7"}).status_code == 302
+    scored.refresh_from_db()
+    winner, loser = scored.winner, (scored.team_b if scored.winner_id == scored.team_a_id else scored.team_a)
+
+    nxt = (
+        Match.objects.filter(mine, week__date__gte=timezone.localdate(), status="scheduled")
+        .select_related("week", "team_a", "team_b", "flight__division__event")
+        .order_by("week__date", "round_no", "court_no")
+        .first()
+    )
+    opponent = nxt.team_b if nxt.team_a in my_teams else nxt.team_a
+
+    player = Client()
+    player.login(username="player@example.com", password=PASSWORD)
+    page = text(player.get("/me/"))
+    assert "Next up" in page
+    assert nxt.week.event.name in page and f"Week {nxt.week.number}" in page and "Tonight" in page
+    assert f"Round {nxt.round_no} · Court {nxt.court_no}" in page
+    assert f"vs {opponent.name}" in page
     assert "Schedule" in page and "Standings" in page
+    expected = sorted("1–0" if t == winner else "0–1" if t == loser else "0–0" for t in my_teams)
+    shown = sorted(re.findall(r'tabular-nums text-ink">(\d+–\d+)<', page))
+    assert shown == expected
+    assert shown != ["0–0"] * len(my_teams)
 
 
 def test_walkthrough_published_setup(demo):
@@ -100,8 +130,7 @@ def test_walkthrough_published_setup(demo):
     base = f"/events/{league.pk}/setup"
     matches = list(Match.objects.order_by("pk").values_list("pk", "team_a", "team_b", "week", "round_no", "court_no"))
 
-    r = demo.get(f"{base}/basics/")
-    assert PUBLISHED_LOCKED in text(r)
+    assert PUBLISHED_LOCKED in text(demo.get(f"{base}/basics/"))
     team = Team.objects.filter(flight__division__event=league).order_by("pk").first()
     flight = team.flight
     teams_url = f"{base}/teams/?flight={flight.pk}"
@@ -117,7 +146,7 @@ def test_walkthrough_published_setup(demo):
         return demo.post(teams_url, data)
 
     # Rename the event.
-    r = demo.post(f"{base}/basics/", {"name": "Spring Tuesday Classic"})
+    demo.post(f"{base}/basics/", {"name": "Spring Tuesday Classic"})
     league.refresh_from_db()
     assert league.name == "Spring Tuesday Classic"
 
