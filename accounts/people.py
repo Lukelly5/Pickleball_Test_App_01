@@ -1,4 +1,5 @@
 """People: account status badges, linking logins to players, and issuing invites."""
+import logging
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
@@ -10,6 +11,8 @@ from league.models import Invite, Player
 
 from .invites import issue_invite, open_invite, send_invite
 from .models import User
+
+logger = logging.getLogger(__name__)
 
 AccountStatus = Literal["active", "invited", "not_invited"]
 
@@ -72,6 +75,16 @@ def email_in_other_org(org, email: str) -> bool:
     return User.objects.filter(email__iexact=email).exclude(organization_id=org.pk).exists()
 
 
+def _try_send(request, invite: Invite) -> bool:
+    """Send the invite email; a mail error is logged and reported, not raised."""
+    try:
+        send_invite(request, invite)
+    except Exception:
+        logger.exception("Invite email to %s failed", invite.email)
+        return False
+    return True
+
+
 def invite_player(request, player: Player, by: User, *, send: bool) -> Invite:
     """Send (or just produce a link for) a player's invite. The player needs an email."""
     org = player.organization
@@ -79,7 +92,7 @@ def invite_player(request, player: Player, by: User, *, send: bool) -> Invite:
         admin_invite = open_invite(org.pk, player.email, Invite.Role.ADMIN)
         role = Invite.Role.ADMIN if admin_invite else Invite.Role.PLAYER
         invite = issue_invite(org, player.email, role, player=player, by=by)
-        send_invite(request, invite)
+        invite.mail_failed = not _try_send(request, invite)
         return invite
     return open_invite(org.pk, player.email) or issue_invite(
         org, player.email, Invite.Role.PLAYER, player=player, by=by
@@ -108,14 +121,14 @@ def add_admin(
         raise PeopleError(OTHER_ORG)
     player = Player.objects.filter(organization=org, email__iexact=email).order_by("pk").first()
     invite = issue_invite(org, email, Invite.Role.ADMIN, player=player, by=by)
-    send_invite(request, invite)
+    invite.mail_failed = not _try_send(request, invite)
     return "invited", invite
 
 
 def remove_admin(org, user_id: int) -> User:
     """Demote an admin (they keep their account). Raises User.DoesNotExist if not an admin here."""
     with transaction.atomic():
-        admins = list(User.objects.select_for_update().filter(organization=org, is_admin=True))
+        admins = list(User.objects.select_for_update().filter(organization=org, is_admin=True).order_by("pk"))
         target = next((u for u in admins if u.pk == user_id), None)
         if target is None:
             raise User.DoesNotExist

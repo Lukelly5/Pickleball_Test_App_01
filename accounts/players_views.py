@@ -14,7 +14,7 @@ from league.models import Event, Invite, Player, Team
 from .invites import invite_url, reset_url
 from .people import STATUS_LABELS, account_statuses, invite_player, link_matching_users
 from .people_forms import PlayerForm
-from .permissions import admin_required
+from .permissions import admin_required, org_required
 
 
 def _is_htmx(request) -> bool:
@@ -68,6 +68,7 @@ def _rows(org, q: str) -> list[Player]:
 
 
 @admin_required
+@org_required
 def player_list(request):
     q = request.GET.get("q", "").strip()
     context = {"players": _rows(request.user.organization, q), "q": q}
@@ -114,20 +115,24 @@ def _expire_open_invites(org, player, old_email):
 
 
 @admin_required
+@org_required
 @require_http_methods(["GET", "POST"])
 def player_create(request):
     return _form_view(request, None)
 
 
 @admin_required
+@org_required
 @require_http_methods(["GET", "POST"])
 def player_edit(request, pk: int):
     player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
     return _form_view(request, player)
 
 
-def _refuse(text):
-    return HttpResponse(text, status=400, content_type="text/plain")
+def _refuse(request, text):
+    # htmx doesn't swap 4xx responses, so a refused htmx action answers 200 into #player-link.
+    status = 200 if _is_htmx(request) else 400
+    return HttpResponse(text, status=status, content_type="text/plain")
 
 
 def _link_response(request, player, *, field_id, link_label, link_url, notice=""):
@@ -150,14 +155,15 @@ def _invite_target(request, pk):
     """The player for an invite action, plus a 400 response when an invite makes no sense."""
     player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
     if not player.email:
-        return player, _refuse("Add an email first")
+        return player, _refuse(request, "Add an email first")
     link_matching_users([player])
     if account_statuses([player], timezone.now())[player.pk] == "active":
-        return player, _refuse("This player already has an account.")
+        return player, _refuse(request, "This player already has an account.")
     return player, None
 
 
 @admin_required
+@org_required
 @require_POST
 def player_invite(request, pk: int):
     player, refusal = _invite_target(request, pk)
@@ -170,11 +176,16 @@ def player_invite(request, pk: int):
         field_id=f"invite-link-{player.pk}",
         link_label="Invite link",
         link_url=invite_url(request, invite),
-        notice=f"Invite sent to {player.email}.",
+        notice=(
+            "Couldn't send the email. Copy the link instead."
+            if invite.mail_failed
+            else f"Invite sent to {player.email}."
+        ),
     )
 
 
 @admin_required
+@org_required
 @require_POST
 def player_invite_link(request, pk: int):
     player, refusal = _invite_target(request, pk)
@@ -191,12 +202,13 @@ def player_invite_link(request, pk: int):
 
 
 @admin_required
+@org_required
 @require_POST
 def player_reset_link(request, pk: int):
     player = get_object_or_404(Player, pk=pk, organization=request.user.organization)
     link_matching_users([player])
     if account_statuses([player], timezone.now())[player.pk] != "active" or not player.user_id:
-        return _refuse("Only players with an account can have a reset link.")
+        return _refuse(request, "Only players with an account can have a reset link.")
     return _link_response(
         request,
         player,

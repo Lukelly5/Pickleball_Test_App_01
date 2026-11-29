@@ -11,7 +11,7 @@ from league.models import Invite
 from .invites import invite_url
 from .models import User
 from .people import PeopleError, add_admin, cancel_admin_invite, remove_admin
-from .permissions import admin_required
+from .permissions import admin_required, org_required
 from .roles import player_for
 
 
@@ -35,11 +35,13 @@ def _page(request, form):
 
 
 @admin_required
+@org_required
 def admin_list(request):
     return _page(request, AdminEmailForm())
 
 
 @admin_required
+@org_required
 @require_POST
 def admin_add(request):
     form = AdminEmailForm(request.POST)
@@ -51,6 +53,9 @@ def admin_add(request):
     except PeopleError as error:
         messages.error(request, str(error))
     else:
+        if outcome == "invited" and _invite.mail_failed:
+            messages.error(request, "Couldn't send the email. Copy the link instead.")
+            return redirect("admin_list")
         messages.success(
             request,
             {
@@ -63,6 +68,7 @@ def admin_add(request):
 
 
 @admin_required
+@org_required
 @require_POST
 def admin_remove(request, user_pk: int):
     try:
@@ -79,6 +85,7 @@ def admin_remove(request, user_pk: int):
 
 
 @admin_required
+@org_required
 @require_POST
 def admin_invite_cancel(request, pk: int):
     try:

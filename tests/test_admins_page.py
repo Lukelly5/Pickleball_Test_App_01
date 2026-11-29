@@ -184,3 +184,14 @@ def test_permissions_and_org(org, admin, client):
     assert far.is_admin
     for name, args in [("admin_add", []), ("admin_remove", [admin.pk]), ("admin_invite_cancel", [1])]:
         assert client.get(reverse(name, args=args)).status_code == 405
+
+
+def test_mail_failure_still_creates_invite(org, client, monkeypatch):
+    def boom(request, invite):
+        raise OSError("smtp down")
+
+    monkeypatch.setattr("accounts.people.send_invite", boom)
+    r = client.post(reverse("admin_add"), {"email": "new@example.com"}, follow=True)
+    assert "Couldn't send the email. Copy the link instead." in flashes(r)
+    assert Invite.objects.filter(email="new@example.com", role=Invite.Role.ADMIN).exists()
+    assert "new@example.com" in r.content.decode()
