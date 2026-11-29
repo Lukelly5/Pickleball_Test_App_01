@@ -27,6 +27,12 @@ Admins create a league at `/events/new/` (the "Create" button on My Events). It 
 - Generate (on the last step) saves a draft schedule and opens the Schedule Preview.
 - Setup locks once any score is entered: weeks, courts, scoring, flights, teams and the games plan can no longer change. Only the name and player score entry stay editable.
 
+### After publishing
+
+- A published league keeps its games. You can still rename the event, rename teams and swap a team's players; the schedule is not regenerated.
+- Flights, the games plan, weeks, courts and adding or deleting teams are read-only. To drop a team, use Withdraw on the Teams tab.
+- A completed league is fully read-only.
+
 ## Review and publish a schedule
 
 After Generate, the schedule opens at `/events/<id>/preview/` (My Events links to it too). Use the week tabs and the Division and Flight filters to look through it.
@@ -35,7 +41,7 @@ After Generate, the schedule opens at `/events/<id>/preview/` (My Events links t
 - The fairness panel under the grid shows games per team, season totals, repeat pairings and the longest sit for the week.
 - Regenerate replaces every game, including your swaps and moves. It asks first and is refused once a score has been entered.
 - Publish asks first and is blocked while the setup inputs have changed since the schedule was made ("Regenerate first").
-- A published league can still be edited in setup. The wizard shows warnings: renames show up right away, removing a team or flight removes its games immediately, and other changes apply when you regenerate.
+- After publishing, setup allows only renames and player swaps (see "After publishing" above).
 
 ## Event page and share link
 
@@ -44,7 +50,15 @@ Publishing opens the event page at `/events/<id>/schedule/`, with Schedule, Stan
 - Schedule shows one week at a time as game cards, with week pills and Division and Flight filters. A card marks your own team with "You" and lists who is sitting out.
 - Tonight (`/tonight/`, or the Tonight button) shows tonight's games for every flight in a phone-first layout. When there are none, it names the next game night.
 - Settings has the share link. Anyone with it can see the schedule, standings and teams at `/s/<token>/` with no login. Copy it, or Reset it to retire the old link. Share pages have no app navigation and are marked noindex.
-- My Games links each team to its flight's schedule.
+- My Games (`/me/`) shows a player's next game and each of their teams with its W–L record, linked to the flight's schedule and standings.
+
+## Players and admins
+
+- Players (`/players/`) lists everyone in the organization with an Active, Invited or Not invited badge. Search by name or email, add players, and edit them.
+- Send invite emails the player a link. In development the email prints to the console. Copy invite link and Copy reset link need no email at all: copy the link and send it yourself.
+- Invites go out only when you press Send invite; publishing never sends mail.
+- Admins (`/admins/`) adds an admin by email (an existing login is promoted, otherwise an invite is made) and removes admins. The last admin cannot be removed.
+- Set `EMAIL_BACKEND` and `DEFAULT_FROM_EMAIL` to send real mail (see Environment variables).
 
 ## Enter scores
 
@@ -76,6 +90,8 @@ Standings (`/events/<id>/standings/`) shows one table per flight, computed from 
 
 - `admin@example.com` - the organization admin.
 - `player@example.com` - a player on two flights (Men's and Mixed) of the league.
+
+Two more players have emails: `alex.adams@example.com` holds an open invite (Invited) and `blake.adams@example.com` has none yet (Not invited, ready for Send invite), so every badge shows on Players.
 
 The league is published, with a share link on its Settings tab, and the tournament is a draft.
 

@@ -153,8 +153,10 @@ Lowering games per team uses the same input as leagues: the scheduler takes that
 
 ### Flow D — Player claims an account
 
-1. Admin adds the player (name + email) → invite email goes out when the event is published (or via "Send invite").
+1. Admin adds the player (name + email) → admin presses "Send invite" on the Players page.
 2. Player opens link → sets password → lands on "My Games": their teams, next match, standings.
+
+Invites go out only when the admin presses Send invite (owner decision, 2026-11-28).
 
 **Without email:** every invite also has a "Copy invite link" button, so the admin can text or paste the link. This is how invites work in the class demo, where no real email is sent.
 
@@ -563,7 +565,7 @@ Suggested stack: Django + Django templates + HTMX for in-place updates (swap, sc
 - [x] P8 Score entry modal (phone-first) with format validation, admin "Save anyway", and forfeit
 - [x] P6 Standings (computed from scores, sorted by win percentage)
 - [x] P7 Teams tab with withdraw
-- [ ] P9 Players directory, P10 Admins, P11 My Games
+- [x] P9 Players directory, P10 Admins, P11 My Games
 - [ ] Tournament variant of the wizard with fit check (only after the league path works end to end)
 - [x] Seed script: one league (3 divisions × 2 flights, 4–6 teams each, 4 weeks) and one tournament, so the demo never starts empty
 

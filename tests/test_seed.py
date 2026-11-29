@@ -150,3 +150,16 @@ def test_seed_tonight_without_demo_league_errors():
     Event.objects.filter(name="Spring Tuesday League").delete()
     with pytest.raises(CommandError, match="seed_demo --reset"):
         call_command("seed_demo", "--tonight")
+
+
+def test_seed_has_each_account_status():
+    from django.utils import timezone
+
+    from accounts.people import account_statuses
+
+    call_command("seed_demo")
+    players = list(Player.objects.filter(organization__name="Waco Regional (Demo)"))
+    statuses = account_statuses(players, timezone.now())
+    assert {"active", "invited", "not_invited"} <= set(statuses.values())
+    not_invited = [p for p in players if statuses[p.pk] == "not_invited"]
+    assert any(p.email for p in not_invited)

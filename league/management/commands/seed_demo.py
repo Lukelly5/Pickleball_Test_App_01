@@ -5,8 +5,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.invites import issue_invite
 from accounts.models import Organization, User
-from league.models import Division, Event, Flight, Player, Team, TeamMember
+from league.models import Division, Event, Flight, Invite, Player, Team, TeamMember
 from league.scheduling import generate_event
 
 ORG_NAME = "Waco Regional (Demo)"
@@ -14,6 +15,8 @@ ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "pickleball"
 PLAYER_EMAIL = "player@example.com"
 LEAGUE_NAME = "Spring Tuesday League"
+INVITED_EMAIL = "alex.adams@example.com"
+NOT_INVITED_EMAIL = "blake.adams@example.com"
 
 FIRST_NAMES = [
     "Alex", "Blake", "Casey", "Drew", "Emery", "Finn", "Gray", "Harper", "Indy", "Jordan",
@@ -119,6 +122,8 @@ class Command(BaseCommand):
             if level == Division.Level.INTERMEDIATE:
                 self._player_login(shared)
 
+        self._people_demo()
+
         tournament = Event.objects.create(
             organization=org,
             name="March Madness Shootout",
@@ -142,6 +147,15 @@ class Command(BaseCommand):
             f"Seeded 2 events, 7 flights, {games} games. Log in at /login/ as "
             f"{ADMIN_EMAIL} (admin) or {PLAYER_EMAIL} (player), password {ADMIN_PASSWORD}"
         )
+
+    def _people_demo(self):
+        """Two more players with emails: one holds an open invite, one is not invited yet."""
+        first, second = Player.objects.filter(organization=self._org).order_by("pk")[:2]
+        first.email, second.email = INVITED_EMAIL, NOT_INVITED_EMAIL
+        first.save(update_fields=["email"])
+        second.save(update_fields=["email"])
+        issue_invite(self._org, INVITED_EMAIL, Invite.Role.PLAYER, player=first)
+        self.stdout.write(f"{INVITED_EMAIL} has an open invite.")
 
     def _player_login(self, player):
         """Give one demo player (on two flights) an email and a player login."""
