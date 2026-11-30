@@ -8,7 +8,8 @@ from django.db import transaction
 from django.db.models import Prefetch
 
 from league import pools
-from league.bracket_build import event_brackets, fill_seeds, write_bracket
+from league.bracket_build import event_brackets, write_bracket
+from league.bracket_fill import fill_flight
 from league.models import Event, Flight, Match, Team, TeamMember, Week
 from league.setup import active_teams, ensure_pools
 
@@ -189,7 +190,7 @@ def _bracket_matches(
         flight = Flight.objects.get(pk=int(bracket.flight_id))
         rows = write_bracket(bracket, placements, flight, week)
         if event.straight_bracket:
-            fill_seeds(flight, rows)  # Task 9's fill_flight replaces this.
+            fill_flight(flight)
         for key, row in rows.items():
             sides = [
                 _placeholder(key, s) if team is None else _team(team, keys)

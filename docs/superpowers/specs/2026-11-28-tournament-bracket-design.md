@@ -129,7 +129,7 @@ Every one must handle an empty side. An empty side shows its source label in mut
 - Server-rendered Django template + Tailwind; no new JS. Layout from the reference component:
   - One column per bracket round, header with the round name.
   - Each match card centred between its two feeders, with `]`-style CSS border connectors.
-  - Card rows: seed number, team name (or muted source label), game scores (`11-7 · 9-11 · 11-5`), winner marker; loser row dimmed. Card header: "Round 9 · Court 2" and a status chip (Final / Forfeit / Up next).
+  - Card rows: seed number, team name (or muted source label), game scores (`11-7 · 9-11 · 11-5`), winner marker; loser row dimmed. Card header: "Round 9 · Court 2" and a status chip (Final / Forfeit / Walkover / Up next).
   - Byes: the bye seed appears directly in round 2; no empty bye card. *My call.*
   - Third-place card sits under the bracket, separated by a rule.
   - When the final is done: a champion line above the bracket ("Champion: Dinkers").

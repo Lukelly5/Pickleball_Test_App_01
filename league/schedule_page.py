@@ -110,6 +110,7 @@ class Card:
     winner_name: str  # "" when no winner
     last_edited_name: str  # "" when nobody has edited the score
     stage_name: str = ""  # "Semifinal", "Final"…; "" for pool play
+    walkover: bool = False  # a bracket win with nobody on the other side
 
     @property
     def scored(self) -> bool:
@@ -186,6 +187,7 @@ def card_for(match: Match, my_team_ids: frozenset[int], show_editor: bool = True
         match.winner.name if match.winner else "",
         editor_name(match.last_edited_by) if show_editor else "",
         stage_name(match),
+        match.is_bracket and match.status == Match.Status.FINAL and not forfeit and not games,
     )
 
 

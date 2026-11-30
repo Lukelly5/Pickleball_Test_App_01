@@ -208,7 +208,7 @@ def match_forfeit(request, pk: int, match_pk: int):
     try:
         if team_id is None:
             raise ScoreRefused(FORFEIT_REFUSAL)
-        saved = save_forfeit(event, match.pk, request.user, team_id)
+        saved = save_forfeit(event, match.pk, request.user, team_id, timezone.localdate())
     except ScoreRefused as refusal:
         check = _refused(_saved_check(event, match, True), str(refusal))
         return render_score(request, event, match, check, step="forfeit")
@@ -227,7 +227,7 @@ def match_score_clear(request, pk: int, match_pk: int):
     if request.POST.get("confirm") != "1":
         return render_score(request, event, match, None, confirm="clear")
     try:
-        saved = clear_score(event, match.pk, request.user)
+        saved = clear_score(event, match.pk, request.user, timezone.localdate())
     except ScoreRefused as refusal:
         return render_score(request, event, match, _refused(_read_check(request, event, match), str(refusal)))
     return _done(request, event, saved, "Score cleared")

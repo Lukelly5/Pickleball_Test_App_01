@@ -46,6 +46,8 @@ def side_label(match: Match, side: Literal["a", "b"], rounds: int | None = None)
     team = match.team_a if side == "a" else match.team_b
     if team is not None:
         return team.name
+    if match.status in (Match.Status.FINAL, Match.Status.VOID):
+        return "Bye"  # decided without a team on this side (a walkover)
     return source_label(getattr(match, f"source_{side}"), rounds or bracket_rounds(match))
 
 

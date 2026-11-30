@@ -74,19 +74,3 @@ def write_bracket(
                 update_fields=["next_match", "next_side", "loser_next_match", "loser_next_side"]
             )
     return rows
-
-
-def fill_seeds(flight: Flight, rows: dict[str, Match]) -> None:
-    """Put each seeded team on its side. A stand-in for Task 9's fill_flight."""
-    seeded = pools.seeded_teams(flight)
-    for row in rows.values():
-        changed = []
-        for side in ("a", "b"):
-            source = getattr(row, f"source_{side}")
-            if source.startswith("seed:"):
-                n = int(source.split(":")[1])
-                if n <= len(seeded):
-                    setattr(row, f"team_{side}", seeded[n - 1])
-                    changed.append(f"team_{side}")
-        if changed:
-            row.save(update_fields=changed)

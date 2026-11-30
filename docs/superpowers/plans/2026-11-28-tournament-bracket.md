@@ -439,7 +439,7 @@ def seed_positions(size):           # standard order: 8 -> [1, 8, 4, 5, 2, 7, 3,
     @dataclass(frozen=True)
     class BracketCard:
         match_id: int; header: str            # "Round 9 · Court 2"
-        chip: str                             # "Final" | "Forfeit" | "Up next" | ""
+        chip: str                             # "Final" | "Forfeit" | "Walkover" | "Up next" | ""
         rows: tuple[BracketRow, BracketRow]   # seed (int|None), name, tbd, mine, winner, dim, scores "11-7 · 9-11"
         top: int                              # px within the stage
     @dataclass(frozen=True)

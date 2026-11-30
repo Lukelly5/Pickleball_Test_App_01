@@ -12,15 +12,13 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from accounts.roles import player_for
+from league import bracket_fill
 from league.models import Event, GameScore, Match, Week
 from league.schedule_edits import GONE, UNFILLED
+from league.score_errors import ScoreRefused
 from league.scoring import Format, ScoreCheck, check_score
 
 ADMIN_LOCKED = "An admin has already scored this match."
-
-
-class ScoreRefused(Exception):
-    """str(exc) is the user-facing message."""
 
 
 def editor_name(user) -> str:
@@ -142,32 +140,47 @@ def save_score(
         )
         if not check.can_save or (check.save_anyway and not anyway):
             return None, check
+        winner_id = match.team_a_id if check.leader == "a" else match.team_b_id
+        _before_change(match, winner_id)
         match.games.all().delete()
         GameScore.objects.bulk_create(
             GameScore(match=match, game_no=n, points_a=a, points_b=b)
             for n, (a, b) in enumerate(check.games_to_save(), start=1)
         )
-        winner_id = match.team_a_id if check.leader == "a" else match.team_b_id
         _finish(match, user, winner_id=winner_id, forfeited_by_id=None, status=Match.Status.FINAL)
+        bracket_fill.after_change(match, today)
         return match, check
 
 
-def save_forfeit(event: Event, match_id: int, user, forfeited_team_id: int) -> Match:
+def save_forfeit(
+    event: Event, match_id: int, user, forfeited_team_id: int, today: date | None = None
+) -> Match:
     with transaction.atomic():
         locked, match = _lock(event, match_id)
         _require_manager(user, locked, match)
         if forfeited_team_id not in (match.team_a_id, match.team_b_id):
             raise ScoreRefused("Choose the team that forfeited.")
         other = match.team_b_id if forfeited_team_id == match.team_a_id else match.team_a_id
+        _before_change(match, other)
         match.games.all().delete()
         _finish(match, user, winner_id=other, forfeited_by_id=forfeited_team_id, status=Match.Status.FINAL)
+        bracket_fill.after_change(match, today)
         return match
 
 
-def clear_score(event: Event, match_id: int, user) -> Match:
+def clear_score(event: Event, match_id: int, user, today: date | None = None) -> Match:
     with transaction.atomic():
         locked, match = _lock(event, match_id)
         _require_manager(user, locked, match)
+        _before_change(match, None)
         match.games.all().delete()
         _finish(match, user, winner_id=None, forfeited_by_id=None, status=Match.Status.SCHEDULED)
+        bracket_fill.after_change(match, today)
         return match
+
+
+def _before_change(match: Match, new_winner_id: int | None) -> None:
+    """Bracket rules: pool results lock once the bracket starts; a bracket result can't
+    change under a match that has already been played."""
+    bracket_fill.before_pool_change(match)
+    bracket_fill.before_bracket_change(match, new_winner_id)
