@@ -415,6 +415,16 @@ class GamesForm:
     def overrides(self) -> dict[int, tuple[str, list[int]]]:
         return {f.flight.pk: f.override() for f in self.forms}
 
+    def valid_advances(self) -> dict[int, int]:
+        """Teams advancing per pool, by flight pk, for flights whose posted form is valid."""
+        if not self.bound:
+            return {}
+        return {
+            f.flight.pk: f.advance_value()
+            for f in self.forms
+            if isinstance(f, TournamentGamesForm) and f.is_valid() and f.advance_value()
+        }
+
     def valid_overrides(self) -> dict[int, tuple[str, list[int]]]:
         """Overrides for previewing a partly bad form.
 

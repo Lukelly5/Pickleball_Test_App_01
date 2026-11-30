@@ -622,7 +622,7 @@ def _games_context(event: Event, form: GamesForm, step: str = "games", **extra) 
         step,
         form=form,
         cards=_cards(form, views, locked),
-        fit=fit_view(event, views),
+        fit=fit_view(event, views, form.valid_advances()),
         dry_run_error=error,
         has_matches=Match.objects.filter(flight__division__event=event).exists(),
         **extra,

@@ -1,13 +1,19 @@
 """Live per-flight summary for the wizard's games-plan step. Writes nothing."""
 
-import dataclasses
 from dataclasses import dataclass
 
 import scheduler
 
+from league import pools
+from league.bracket_build import event_brackets
 from league.models import Event, Flight
 from league.scheduling import event_flights
 from league.setup import active_teams, effective_plan, plan_grid
+
+
+def _flight_pk(flight: scheduler.Flight) -> int:
+    """The Flight pk behind a scheduler flight ("12", or "12:A" for one pool)."""
+    return int(flight.id.split(":")[0])
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,8 @@ def plan_views(
         blocker = None
         if n < 2:
             blocker = f"Add at least 2 teams to {flight.name} before generating."
+        elif event.uses_pools and (problem := pools.pool_problem(flight)):
+            blocker = problem
         else:
             bad = next((t for t in teams if not t.roster_ok()), None)
             if bad is not None:
@@ -64,7 +72,7 @@ def plan_views(
             elif not grid:
                 blocker = _preset_error(plan, n, weeks)
         notes = []
-        if n >= 2 and n % 2 == 1:
+        if n >= 2 and n % 2 == 1 and not event.is_tournament:
             notes.append(
                 f"{n} teams: one team sits out each round, so each week one team "
                 "plays 1 fewer. Byes rotate."
@@ -72,17 +80,13 @@ def plan_views(
         empty = [w for w, g in enumerate(grid, 1) if g == 0] if plan == "custom" else []
         partial.append((flight, n, plan, grid, blocker, notes, empty))
 
-    ready = {
-        str(p[0].pk): p[3] for p in partial if p[4] is None
-    }
+    ready = {p[0].pk: p[3] for p in partial if p[4] is None}
     summaries: dict[int, str] = {}
     error = None
-    if ready:
-        sched_flights = [
-            dataclasses.replace(f, games_per_team_by_week=tuple(ready[f.id]))
-            for f in event_flights(event)
-            if f.id in ready
-        ]
+    sched_flights = [
+        f for f in event_flights(event, games=ready) if _flight_pk(f) in ready
+    ]
+    if sched_flights:
         try:
             schedule = scheduler.generate(sched_flights, event.courts)
         except scheduler.ScheduleError as exc:
@@ -92,9 +96,15 @@ def plan_views(
             rounds: dict[int, int] = {}
             for m in schedule.matches:
                 rounds[m.week] = max(rounds.get(m.week, 0), m.round_no)
+            pooled = event.is_tournament
             for sf in sched_flights:
-                pk = int(sf.id)
-                summaries[pk] = scheduler.summary_line(report, sf)
+                pk = _flight_pk(sf)
+                line = scheduler.summary_line(report, sf)
+                if pooled and sum(_flight_pk(f) == pk for f in sched_flights) > 1:
+                    line = f"Pool {sf.id.split(':')[1]}: {line}"
+                    summaries[pk] = f"{summaries[pk]}; {line}" if pk in summaries else line
+                else:
+                    summaries[pk] = line
                 ids = [t.id for t in sf.teams]
                 long_notes = []
                 for week in sorted(report.games_by_week):
@@ -129,23 +139,26 @@ class FitView:
 WAITING = "The fit check runs once every flight is ready."
 
 
-def fit_view(event: Event, views: list[FlightPlanView]) -> FitView | None:
-    """The tournament's live fit check over every flight's current plan. Never blocks."""
+def fit_view(
+    event: Event, views: list[FlightPlanView], advance: dict[int, int] | None = None
+) -> FitView | None:
+    """The tournament's live fit check over every flight's current plan, pool games and
+    brackets alike. `advance` overrides teams advancing per pool, by flight pk. Never blocks."""
     if not event.is_tournament or not views:
         return None
     if not event.window_minutes:
         return FitView("Set a time window on Basics to see whether the day fits.", None)
     if any(v.blocker for v in views):
         return FitView(WAITING, None)
-    grids = {str(v.flight.pk): v.grid for v in views}
-    flights = [
-        dataclasses.replace(f, games_per_team_by_week=tuple(grids[f.id]))
-        for f in event_flights(event)
-        if f.id in grids
-    ]
+    grids = {v.flight.pk: v.grid for v in views}
+    flights = [f for f in event_flights(event, games=grids) if _flight_pk(f) in grids]
     try:
         result = scheduler.check_fit(
-            flights, event.courts, event.fit_game_minutes, event.window_minutes
+            flights,
+            event.courts,
+            event.fit_game_minutes,
+            event.window_minutes,
+            brackets=event_brackets(event, advance),
         )
     except scheduler.ScheduleError as exc:
         return FitView(str(exc), None)

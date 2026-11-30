@@ -449,6 +449,18 @@ class Match(models.Model):
     def has_teams(self) -> bool:
         return self.team_a_id is not None and self.team_b_id is not None
 
+    @property
+    def bracket_key(self) -> str:
+        """The bracket node key, "R<round>S<slot>" or "TP"; "" for pool matches.
+
+        The third-place match shares the final's round and slot, so it is told apart by
+        its sides coming from the semifinal losers."""
+        if not self.is_bracket:
+            return ""
+        if self.source_a.startswith("loser:"):
+            return "TP"
+        return f"R{self.bracket_round}S{self.bracket_slot}"
+
     def __str__(self):
         return (
             f"Wk {self.week.number} R{self.round_no} C{self.court_no}: "

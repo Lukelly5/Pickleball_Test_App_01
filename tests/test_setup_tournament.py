@@ -134,14 +134,15 @@ def test_round_robin_follows_team_count(client, admin):
 def test_fit_check_does_not_fit_t3(client, admin):
     event, (flight,) = tournament(teams=8, courts=4, window=60)
     page = text(client.get(f"/events/{event.pk}/setup/games/"))
-    assert "28 games need 7 rounds on 4 courts (~1h 45m). Your 60-minute window fits 4 rounds." in page
-    assert "lower games per team to 4" in page
+    # 28 pool games + semifinals and final (top 4 advance by default)
+    assert "31 games need 9 rounds on 4 courts (~2h 15m). Your 60-minute window fits 4 rounds." in page
+    assert "lower games per team to 2" in page
 
 
 def test_fit_check_live_preview_fits(client, admin):
-    event, (flight,) = tournament(teams=8, courts=4, window=60)
+    event, (flight,) = tournament(teams=8, courts=4, window=90)
     page = text(client.post(f"/events/{event.pk}/setup/games/preview/", {f"f{flight.pk}-games": "4"}))
-    assert "16 games · 4 rounds on 4 courts · about 1h. Fits your 60-minute window." in page
+    assert "19 games · 6 rounds on 4 courts · about 1h 30m. Fits your 90-minute window." in page
 
 
 def test_fit_check_waits_for_ready_flights(client, admin):
@@ -155,22 +156,22 @@ def test_fit_check_treats_missing_game_length_as_15(client, admin):
     event, _ = tournament(teams=8, courts=4, window=60)
     Event.objects.filter(pk=event.pk).update(game_minutes=None)
     page = text(client.get(f"/events/{event.pk}/setup/games/"))
-    assert "(~1h 45m)" in page
+    assert "(~2h 15m)" in page
 
 
 def test_generate_warns_but_does_not_block(client, admin):
     event, (flight,) = tournament(teams=8, courts=4, window=60)
     response = client.post(f"/events/{event.pk}/setup/games/generate/", {f"f{flight.pk}-games": "7"}, follow=True)
     page = text(response)
-    assert Match.objects.filter(flight=flight).count() == 28
-    assert "Schedule drafted · 28 games · 7 rounds (about 1h 45m)" in page
+    assert Match.objects.filter(flight=flight).count() == 31
+    assert "Schedule drafted · 31 games · 9 rounds (about 2h 15m)" in page
     assert "Your 60-minute window fits 4 rounds." in page
 
 
 def test_generate_that_fits_has_no_warning(client, admin):
-    event, (flight,) = tournament(teams=8, courts=4, window=120)
+    event, (flight,) = tournament(teams=8, courts=4, window=150)
     page = text(client.post(f"/events/{event.pk}/setup/games/generate/", {f"f{flight.pk}-games": "7"}, follow=True))
-    assert "Schedule drafted · 28 games · 7 rounds (about 1h 45m)" in page
+    assert "Schedule drafted · 31 games · 9 rounds (about 2h 15m)" in page
     assert "window fits" not in page
 
 
@@ -200,4 +201,4 @@ def test_preview_regenerate_toast_counts_rounds(client, admin):
     event, (flight,) = tournament(teams=4, window=120)
     generate_event(event)
     page = text(client.post(f"/events/{event.pk}/preview/regenerate/", {"confirm": "1"}, follow=True))
-    assert "Schedule regenerated · 6 games · 3 rounds" in page
+    assert "Schedule regenerated · 9 games · 5 rounds" in page  # 6 pool + semis and final

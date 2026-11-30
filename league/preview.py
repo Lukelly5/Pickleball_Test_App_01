@@ -148,6 +148,8 @@ def resolve_click(board: Board, target: str) -> tuple[str, str | None]:
 
 def _slot(match: Match, side: str, level: str) -> TeamSlot:
     team = match.team_a if side == "a" else match.team_b
+    if team is None:  # a bracket side not decided yet
+        return TeamSlot(f"t{match.pk}{side}", "TBD", level, False)
     return TeamSlot(f"t{match.pk}{side}", team.name, level, team.withdrawn_at is not None)
 
 
@@ -196,6 +198,7 @@ def build_board(event: Event, state: dict) -> Board:
                 kind, key = "game", f"g{m.pk}"
                 locked = (
                     m.pk in scored
+                    or not m.has_teams
                     or m.team_a.withdrawn_at is not None
                     or m.team_b.withdrawn_at is not None
                     or read_only
@@ -240,8 +243,8 @@ def _each(low: int, high: int) -> str:
 
 
 def fairness(event: Event, week: int, flight_ids: set[int] | None) -> list[FlightFairness]:
-    """One block per flight: even-handedness of games, pairings and sits."""
-    schedule, flights = load_schedule(event)
+    """One block per flight: even-handedness of games, pairings and sits, in pool play."""
+    schedule, flights = load_schedule(event, pool_only=True)
     report = fairness_report(schedule, flights)
     withdrawn = {
         str(pk)

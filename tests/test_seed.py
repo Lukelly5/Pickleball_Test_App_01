@@ -18,7 +18,7 @@ def debug_on(settings):
 
 def test_seed_creates_demo():
     call_command("seed_demo")
-    assert Event.objects.count() == 2 and Flight.objects.count() == 7 and Match.objects.count() == 140
+    assert Event.objects.count() == 2 and Flight.objects.count() == 7 and Match.objects.count() == 143
     assert User.objects.get(email="admin@example.com").check_password("pickleball")
     assert Organization.objects.get().name == "Waco Regional (Demo)"
     league = Event.objects.get(name="Spring Tuesday League")
@@ -39,13 +39,13 @@ def test_seed_twice_does_not_duplicate(capsys):
     call_command("seed_demo")
     call_command("seed_demo")
     assert "Demo data already exists. Use --reset to rebuild it." in capsys.readouterr().out
-    assert Match.objects.count() == 140
+    assert Match.objects.count() == 143
 
 
 def test_seed_reset_rebuilds():
     call_command("seed_demo")
     call_command("seed_demo", "--reset")
-    assert Event.objects.count() == 2 and Match.objects.count() == 140 and User.objects.count() == 2
+    assert Event.objects.count() == 2 and Match.objects.count() == 143 and User.objects.count() == 2
 
 
 def test_seed_does_not_touch_a_real_organization():
