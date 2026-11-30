@@ -7,6 +7,7 @@ from django.db import transaction
 from django.urls import reverse
 
 from .models import Division, Event, Flight, Player, Team, TeamMember
+from .pools import next_seed, pool_for_new_team
 from .setup import SetupMode, active_teams, effective_plan, plan_grid
 
 
@@ -268,7 +269,12 @@ class TeamForm(forms.Form):
                 team.save(update_fields=["name"])
                 team.members.exclude(player__in=players).delete()
             else:
-                team = Team.objects.create(flight=self.flight, name=name)
+                team = Team.objects.create(
+                    flight=self.flight,
+                    name=name,
+                    seed=next_seed(self.flight),
+                    pool=pool_for_new_team(self.flight),
+                )
             have = set(team.members.values_list("player_id", flat=True))
             for player in players:
                 if player.pk not in have:
