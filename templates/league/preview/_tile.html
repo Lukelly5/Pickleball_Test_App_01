@@ -8,7 +8,7 @@
   {% for slot in tile.teams %}
   <div class="flex items-stretch gap-2{% if board.pick == slot.key %} rounded-md bg-muted{% endif %}" data-team="{{ slot.key }}"{% if board.pick == slot.key %} data-selected{% endif %}>
     <span data-level="{{ slot.level }}" class="w-1 shrink-0 rounded-full {% if slot.level == 'advanced' %}bg-progress{% elif slot.level == 'beginner' %}bg-action{% else %}bg-brand{% endif %}"></span>
-    {% if tile.kind == "cancelled" %}<span class="font-semibold text-ink line-through">{{ slot.name }}</span>{% else %}{% include "league/preview/_pick.html" with key=slot.key label=slot.name cls="text-left font-semibold text-ink" %}{% endif %}
+    {% if tile.kind == "cancelled" %}<span class="font-semibold text-ink line-through">{{ slot.name }}</span>{% elif slot.tbd %}<span data-tbd class="font-semibold text-muted-foreground">{{ slot.name }}</span>{% else %}{% include "league/preview/_pick.html" with key=slot.key label=slot.name cls="text-left font-semibold text-ink" %}{% endif %}
     {% if slot.withdrawn %}<span class="ml-auto self-center rounded-full bg-muted px-2 text-[11px] font-semibold text-muted-foreground">Withdrawn</span>{% endif %}
   </div>
   {% endfor %}

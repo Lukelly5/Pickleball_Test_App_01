@@ -5,6 +5,7 @@ from datetime import date
 
 from django.http import QueryDict
 
+from league.bracket_labels import side_label, stage_name
 from league.filters import filter_options, read_filters, to_int
 from league.models import Event, Match, Team, Week
 from league.score_edits import editor_name
@@ -86,13 +87,14 @@ class Chip:
 
 @dataclass(frozen=True)
 class Side:
-    team_id: int
-    name: str
+    team_id: int | None  # None: a bracket side not decided yet
+    name: str  # team name, or the source label ("Pool A #1") when tbd
     level: str
     withdrawn: bool
     mine: bool
     winner: bool
     chips: tuple[Chip, ...]
+    tbd: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,7 @@ class Card:
     forfeit: bool
     winner_name: str  # "" when no winner
     last_edited_name: str  # "" when nobody has edited the score
+    stage_name: str = ""  # "Semifinal", "Final"…; "" for pool play
 
     @property
     def scored(self) -> bool:
@@ -148,7 +151,10 @@ def card_for(match: Match, my_team_ids: frozenset[int], show_editor: bool = True
     level = match.flight.division.level
     games = sorted(match.games.all(), key=lambda g: g.game_no)
 
-    def side(team: Team, mine_side: bool) -> Side:
+    def side(team: Team | None, mine_side: bool) -> Side:
+        if team is None:
+            label = side_label(match, "a" if mine_side else "b")
+            return Side(None, label, level, False, False, False, (), tbd=True)
         chips = ()
         if not forfeit:
             chips = tuple(
@@ -179,6 +185,7 @@ def card_for(match: Match, my_team_ids: frozenset[int], show_editor: bool = True
         forfeit,
         match.winner.name if match.winner else "",
         editor_name(match.last_edited_by) if show_editor else "",
+        stage_name(match),
     )
 
 
@@ -197,6 +204,13 @@ def _rounds(
         .prefetch_related("games")
         .order_by("round_no", "court_no")
     )
+    rounds_by_flight: dict[int, int] = {}
+    for m in matches:
+        if m.is_bracket:
+            rounds_by_flight[m.flight_id] = max(rounds_by_flight.get(m.flight_id, 0), m.bracket_round)
+    for m in matches:
+        if m.flight_id in rounds_by_flight:
+            m._bracket_rounds = rounds_by_flight[m.flight_id]  # saves a query per card
     flight_teams = []
     if state.flight:
         flight_teams = list(Team.objects.filter(flight_id=state.flight, withdrawn_at__isnull=True))
@@ -209,6 +223,7 @@ def _rounds(
             for m in in_round
             if m.status not in _NOT_PLAYED
             for t in (m.team_a, m.team_b)
+            if t is not None
         }
         rounds.append(
             Round(

@@ -1,9 +1,9 @@
 <article data-card="{{ card.match_id }}"{% if oob %} hx-swap-oob="outerHTML:[data-card='{{ card.match_id }}']"{% endif %}{% if card.faded %} data-faded{% endif %} class="card grid gap-2 p-3{% if card.faded %} opacity-50{% endif %}">
-  <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Round {{ card.round_no }} · Court {{ card.court_no }} · {{ card.flight_name }}</p>
+  <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Round {{ card.round_no }} · Court {{ card.court_no }} · {{ card.flight_name }}{% if card.stage_name %} · {{ card.stage_name }}{% endif %}</p>
   {% for side in card.sides %}
   <div class="flex items-center gap-2{% if side.winner %} font-bold{% endif %}" data-side>
     <span data-level="{{ side.level }}" class="h-6 w-1 shrink-0 rounded-full {% if side.level == 'advanced' %}bg-progress{% elif side.level == 'beginner' %}bg-action{% else %}bg-brand{% endif %}"></span>
-    <span class="min-w-0 truncate text-ink">{{ side.name }}</span>
+    <span class="min-w-0 truncate {% if side.tbd %}text-muted-foreground{% else %}text-ink{% endif %}"{% if side.tbd %} data-tbd{% endif %}>{{ side.name }}</span>
     {% if side.mine %}<span data-you class="rounded-full bg-accent px-2 text-[11px] font-semibold text-brand">You</span>{% endif %}
     {% if side.withdrawn %}<span class="rounded-full bg-muted px-2 text-[11px] font-semibold text-muted-foreground">Withdrawn</span>{% endif %}
     <span class="ml-auto flex gap-1">

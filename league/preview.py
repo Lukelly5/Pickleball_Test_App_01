@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from django.http import QueryDict
 
+from league.bracket_labels import side_label
 from league.filters import filter_options, read_filters, to_int
 from league.models import Event, Match, Team, Week
 from league.schedule_edits import scored_match_ids
@@ -24,6 +25,7 @@ class TeamSlot:
     name: str
     level: str
     withdrawn: bool
+    tbd: bool = False  # a bracket side not decided yet; name is its source label
 
 
 @dataclass(frozen=True)
@@ -149,7 +151,7 @@ def resolve_click(board: Board, target: str) -> tuple[str, str | None]:
 def _slot(match: Match, side: str, level: str) -> TeamSlot:
     team = match.team_a if side == "a" else match.team_b
     if team is None:  # a bracket side not decided yet
-        return TeamSlot(f"t{match.pk}{side}", "TBD", level, False)
+        return TeamSlot(f"t{match.pk}{side}", side_label(match, side), level, False, tbd=True)
     return TeamSlot(f"t{match.pk}{side}", team.name, level, team.withdrawn_at is not None)
 
 

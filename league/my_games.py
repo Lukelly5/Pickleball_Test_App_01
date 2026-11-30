@@ -6,6 +6,7 @@ from datetime import date
 from django.db.models import Q
 from django.urls import reverse
 
+from .bracket_labels import side_label
 from .models import Event, Match, Player, Team, Week
 from .standings import standings
 
@@ -56,7 +57,8 @@ def _next_up(teams: list[Team], today: date) -> NextUp | None:
     if match is None:
         return None
     event = match.flight.division.event
-    opponent = match.team_b if match.team_a_id in mine else match.team_a
+    other = "b" if match.team_a_id in mine else "a"
+    opponent = match.team_b if other == "b" else match.team_a
     return NextUp(
         event_name=event.name,
         week_no=match.week.number,
@@ -65,7 +67,7 @@ def _next_up(teams: list[Team], today: date) -> NextUp | None:
         round_no=match.round_no,
         court_no=match.court_no,
         flight_name=match.flight.name,
-        opponent=opponent.name,
+        opponent=opponent.name if opponent else f"TBD ({side_label(match, other)})",
         url=f"{reverse('event_schedule', args=[event.pk])}?week={match.week.number}&flight={match.flight_id}",
         tournament=event.is_tournament,
     )

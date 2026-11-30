@@ -41,6 +41,7 @@ def _playable(event: Event, match: Match) -> bool:
         event.status in (Event.Status.PUBLISHED, Event.Status.COMPLETED)
         and match.week.status != Week.Status.CANCELLED
         and match.status in (Match.Status.SCHEDULED, Match.Status.FINAL)
+        and match.has_teams
         and not match.team_a.withdrawn_at
         and not match.team_b.withdrawn_at
     )
