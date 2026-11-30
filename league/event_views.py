@@ -19,6 +19,7 @@ from ui.nav import NavLink, optional_reverse
 from .display import short_day
 from .models import Event, Team
 from .score_edits import scorable_ids
+from .bracket_clashes import actual_clashes
 from .schedule_page import build_page, next_game_night, read_state, tonight_week
 
 TABS = (
@@ -108,9 +109,11 @@ def render_schedule(request, event, *, token: str | None = None):
     filters = {} if state.tonight else {
         k: v for k, v in (("division", state.division), ("flight", state.flight)) if v
     }
+    frame = _frame(request, event, "schedule", token)
     context = {
-        **_frame(request, event, "schedule", token),
+        **frame,
         "page": page,
+        "clashes": actual_clashes(event) if frame["is_admin"] and event.is_tournament else [],
         "scorable": scorable,
         "swap_body": True,
         "filter_query": urlencode(filters),

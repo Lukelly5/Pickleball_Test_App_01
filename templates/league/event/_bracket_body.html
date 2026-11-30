@@ -16,7 +16,7 @@
 {% if page %}
   {% if page.champion %}<p class="mt-4 text-lg font-extrabold text-ink">Champion: {{ page.champion }}</p>{% endif %}
   {% if page.clashes %}
-  <ul class="mt-4 grid gap-1" aria-label="Clashes">{% for clash in page.clashes %}<li role="alert" class="text-sm font-semibold text-danger">{{ clash }}</li>{% endfor %}</ul>
+  <ul class="mt-4 grid gap-1 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3" aria-label="Clashes">{% for clash in page.clashes %}<li role="alert" class="text-sm font-semibold text-warn">{{ clash }}</li>{% endfor %}</ul>
   {% endif %}
   {% if page.can_start %}
   <form method="post" action="{% url 'bracket_start' event.pk flight_obj.pk %}" class="mt-4">{% csrf_token %}<button type="submit" class="btn" data-variant="outline">Start bracket now</button></form>

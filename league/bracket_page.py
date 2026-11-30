@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import scheduler
 
+from league.bracket_clashes import actual_clashes
 from league.bracket_fill import is_walkover, pool_play_complete
 from league.bracket_labels import side_label
 from league.models import Event, Flight, Match
@@ -155,4 +156,5 @@ def build_bracket_page(
         admin and matches and event.uses_pools and not pool_play_complete(flight)
     )
     third = _card(tp, rounds, my_team_ids, straight, 0, 0) if tp is not None else None
-    return BracketPage(columns, connectors, third, champion, width, height, [], can_start)
+    clashes = actual_clashes(event) if admin else []
+    return BracketPage(columns, connectors, third, champion, width, height, clashes, can_start)

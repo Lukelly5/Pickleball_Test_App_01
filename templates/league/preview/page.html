@@ -34,6 +34,9 @@
   <form method="post" action="{% url 'event_preview_regenerate' event.pk %}?{{ query }}">{% csrf_token %}<button type="submit" class="btn" data-variant="outline">Regenerate</button></form>
 </div>
 {% endif %}
+{% if clashes %}
+<ul class="grid gap-1 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3" aria-label="Clashes">{% for clash in clashes %}<li role="status" class="text-sm font-semibold text-warn">{{ clash }}</li>{% endfor %}</ul>
+{% endif %}
 {% if has_matches %}
 <div id="preview-board" class="grid gap-5">{% include "league/preview/_board.html" %}</div>
 {% else %}

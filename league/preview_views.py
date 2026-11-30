@@ -15,6 +15,7 @@ from accounts.permissions import admin_required
 from ui.nav import optional_reverse
 
 from .models import Event, Match
+from .bracket_clashes import actual_clashes, possible_clashes
 from .preview import PICK_RE, build_board, fairness, parse_state, resolve_click
 from .schedule_edits import GONE, EditRefused, move_game, publish, regenerate, swap_games, swap_teams
 
@@ -52,6 +53,7 @@ def render_preview(
         "conflict": conflict,
         "confirm": confirm,
         "has_matches": Match.objects.filter(flight__division__event=event).exists(),
+        "clashes": (actual_clashes(event) + possible_clashes(event)) if event.is_tournament else [],
         "query": urlencode({"week": board.week, **filters}),
         "filter_query": urlencode(filters),
     }
