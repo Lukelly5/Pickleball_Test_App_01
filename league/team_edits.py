@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 
+from league import bracket_fill
 from league.models import Event, Match, Team, Week
 from league.schedule_edits import GONE
 
@@ -45,7 +46,9 @@ def withdraw_team(event: Event, team_id: int, user, now: datetime) -> int:
             raise TeamEditRefused(f"{team.name} is already withdrawn.")
         team.withdrawn_at = now
         team.save(update_fields=["withdrawn_at"])
-        matches = list(_remaining(team))
+        # A bracket match still waiting for the opponent has nothing to forfeit yet;
+        # bracket_fill forfeits it for the team when the opponent arrives.
+        matches = [m for m in _remaining(team) if m.has_teams]
         for match in matches:
             match.games.all().delete()
             match.forfeited_by = team
@@ -53,4 +56,6 @@ def withdraw_team(event: Event, team_id: int, user, now: datetime) -> int:
             match.status = Match.Status.FINAL
             match.last_edited_by = user
             match.save(update_fields=["forfeited_by", "winner", "status", "last_edited_by", "updated_at"])
+        for match in matches:
+            bracket_fill.after_change(match, now.date())
         return len(matches)

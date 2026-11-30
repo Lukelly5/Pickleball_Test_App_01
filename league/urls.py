@@ -1,6 +1,14 @@
 from django.urls import path
 
-from . import event_views, preview_views, score_views, setup_views, standings_views, views
+from . import (
+    bracket_views,
+    event_views,
+    preview_views,
+    score_views,
+    setup_views,
+    standings_views,
+    views,
+)
 
 urlpatterns = [
     path("events/", views.event_list, name="event_list"),
@@ -23,6 +31,11 @@ urlpatterns = [
     path("events/<int:pk>/schedule/", event_views.event_schedule, name="event_schedule"),
     path("events/<int:pk>/standings/", standings_views.event_standings, name="event_standings"),
     path("events/<int:pk>/teams/", standings_views.event_teams, name="event_teams"),
+    path(
+        "events/<int:pk>/bracket/start/<int:flight_pk>/",
+        bracket_views.bracket_start,
+        name="bracket_start",
+    ),
     path(
         "events/<int:pk>/teams/<int:team_pk>/withdraw/",
         standings_views.team_withdraw,

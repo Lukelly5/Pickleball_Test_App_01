@@ -10,6 +10,7 @@ no games and no forfeiting team.
 
 from datetime import date
 
+from django.db import transaction
 from django.utils import timezone
 
 from league import pools
@@ -156,10 +157,29 @@ def walkover(match: Match, present_side: str) -> None:
     _advance(match)
 
 
+def _forfeit_withdrawn(match: Match) -> bool:
+    """Both teams are in and exactly one has withdrawn: it forfeits, the other advances."""
+    if not match.has_teams:
+        return False
+    out = [t for t in (match.team_a, match.team_b) if t.withdrawn_at is not None]
+    if len(out) != 1:
+        return False
+    match.games.all().delete()
+    match.forfeited_by_id = out[0].pk
+    match.winner_id = match.team_b_id if out[0].pk == match.team_a_id else match.team_a_id
+    match.status = Match.Status.FINAL
+    match.save(update_fields=["forfeited_by", "winner", "status", "updated_at"])
+    _advance(match)
+    return True
+
+
 def _settle(match: Match) -> None:
-    """Turn a match with a side that can never fill into a walkover (or void it if both)."""
+    """Turn a match with a side that can never fill into a walkover (or void it if both),
+    and forfeit a withdrawn team once its opponent arrives."""
     match.refresh_from_db()
     if match.status != Match.Status.SCHEDULED:
+        return
+    if _forfeit_withdrawn(match):
         return
     dead = {s: _dead(match, s) for s in ("a", "b")}
     if dead["a"] and dead["b"]:
@@ -240,3 +260,22 @@ def before_bracket_change(match: Match, new_winner_id: int | None) -> None:
             team = getattr(later, f"team_{side}")
             name = team.name if team else "A team"
             raise ScoreRefused(f"{name} has already played the next round. Clear that score first.")
+
+
+# --- start bracket now ----------------------------------------------------------------
+
+
+def start_bracket_now(flight: Flight, user, today: date | None = None) -> int:
+    """Cancel the flight's unplayed pool games and seed the bracket from the standings as
+    they are. Returns how many games were cancelled. Locks the Event row."""
+    with transaction.atomic():
+        Event.objects.select_for_update().get(pk=flight.division.event_id)
+        flight = Flight.objects.select_related("division__event").get(pk=flight.pk)
+        if not flight.division.event.uses_pools or pool_play_complete(flight):
+            raise ScoreRefused("Pool play is already complete.")
+        unplayed = Match.objects.filter(
+            flight=flight, stage=Match.Stage.POOL, status=Match.Status.SCHEDULED
+        )
+        count = unplayed.update(status=Match.Status.CANCELLED, last_edited_by=user)
+        fill_flight(flight, today)
+        return count
