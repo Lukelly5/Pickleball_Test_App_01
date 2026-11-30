@@ -10,14 +10,47 @@
   {% if mode != "open" %}
   <p class="text-sm text-muted-foreground"><a href="{% url 'event_teams' event.pk %}" class="font-semibold text-ink underline">{{ withdraw_hint }}</a></p>
   {% endif %}
+  {% if seeding %}<input type="hidden" name="flight" value="{{ flight.pk }}">{% endif %}
+  {% if pools %}
+  <div class="grid gap-1">
+    <label for="id_pools" class="text-sm font-semibold text-ink">Pools</label>
+    <div class="flex flex-wrap items-center gap-3">
+      {% if mode == "open" %}
+      <input type="number" min="1" max="8" id="id_pools" name="pools" value="{{ pools|length }}" class="w-20 rounded-[10px] border border-border px-2 py-1 text-center">
+      <button type="submit" name="action" value="pools" class="btn" data-variant="outline">Update pools</button>
+      {% else %}
+      <span id="id_pools" class="text-sm text-ink">{{ pools|length }}</span>
+      {% endif %}
+    </div>
+    {% if mode == "open" %}<p class="text-xs text-muted-foreground">Teams are split by seed (A, B, C, C, B, A, …). Changing the number of pools resets any teams you moved by hand.</p>{% endif %}
+  </div>
+  {% endif %}
   <div id="team-row-slot">{% include "league/setup/_team_row.html" %}</div>
   {% for item in teams %}
   {% with team=item.team %}
   <div class="flex items-center justify-between gap-3 border-t border-border py-3{% if team.withdrawn_at %} opacity-60{% endif %}">
-    <div>
-      <p class="font-semibold {% if team.withdrawn_at %}text-muted-foreground{% else %}text-ink{% endif %}">{{ team.name }}</p>
-      <p class="text-sm text-muted-foreground">{% if team.withdrawn_at %}Withdrawn · {% endif %}{% for member in team.members.all %}{{ member.player.name }}{% if not forloop.last %}, {% endif %}{% empty %}No players named{% endfor %}</p>
+    <div class="flex items-center gap-3">
+      {% if seeding and item.seed %}<span class="w-6 text-right text-sm font-semibold text-muted-foreground" title="Seed">{{ item.seed }}</span>{% endif %}
+      <div>
+        <p class="font-semibold {% if team.withdrawn_at %}text-muted-foreground{% else %}text-ink{% endif %}">{{ team.name }}</p>
+        <p class="text-sm text-muted-foreground">{% if team.withdrawn_at %}Withdrawn · {% endif %}{% for member in team.members.all %}{{ member.player.name }}{% if not forloop.last %}, {% endif %}{% empty %}No players named{% endfor %}</p>
+      </div>
     </div>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+    {% if pools and not team.withdrawn_at %}
+      {% if mode == "open" %}
+      <label class="sr-only" for="id_pool_of_{{ team.pk }}">Pool for {{ team.name }}</label>
+      <select id="id_pool_of_{{ team.pk }}" name="pool_of_{{ team.pk }}" class="rounded-[10px] border border-border px-2 py-1 text-sm">
+        {% for pool in pools %}<option value="{{ pool.pk }}"{% if pool.pk == team.pool_id %} selected{% endif %}>Pool {{ pool.name }}</option>{% endfor %}
+      </select>
+      {% elif team.pool %}
+      <span class="text-sm text-muted-foreground">Pool {{ team.pool.name }}</span>
+      {% endif %}
+    {% endif %}
+    {% if seeding and mode == "open" and item.seed %}
+      <button type="submit" name="seed" value="{{ team.pk }}:up" class="btn" data-variant="outline" aria-label="Move {{ team.name }} up"{% if item.first %} disabled{% endif %}>Up</button>
+      <button type="submit" name="seed" value="{{ team.pk }}:down" class="btn" data-variant="outline" aria-label="Move {{ team.name }} down"{% if item.last %} disabled{% endif %}>Down</button>
+    {% endif %}
     {% if item.editable %}
     <div class="flex gap-2">
       <a href="{% url 'event_setup_step' event.pk 'teams' %}?flight={{ flight.pk }}&amp;edit={{ team.pk }}" class="btn" data-variant="outline"
@@ -27,6 +60,7 @@
       {% endif %}
     </div>
     {% endif %}
+    </div>
   </div>
   {% endwith %}
   {% empty %}

@@ -156,6 +156,15 @@ class Event(models.Model):
         return self.type == self.Type.TOURNAMENT
 
     @property
+    def uses_pools(self) -> bool:
+        """A tournament that plays pool play before its bracket (the default format)."""
+        return self.is_tournament and self.tournament_format != self.Format.BRACKET
+
+    @property
+    def straight_bracket(self) -> bool:
+        return self.is_tournament and self.tournament_format == self.Format.BRACKET
+
+    @property
     def fit_game_minutes(self) -> int:
         """Game length for the fit check; unset means the 15-minute default (A2)."""
         return self.game_minutes or 15

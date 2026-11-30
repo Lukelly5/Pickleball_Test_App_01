@@ -89,6 +89,12 @@ def pool_sizes(flight: Flight) -> list[int]:
     ]
 
 
+def advancing(flight: Flight) -> int:
+    """Teams advancing from each pool: the flight's setting, capped at the smallest pool."""
+    smallest = min((n for n in pool_sizes(flight) if n >= 2), default=None)
+    return flight.advance_per_pool if smallest is None else min(flight.advance_per_pool, smallest)
+
+
 def pool_problem(flight: Flight) -> str | None:
     if any(n < 2 for n in pool_sizes(flight)):
         return f"{flight.name} needs at least 2 teams in every pool."

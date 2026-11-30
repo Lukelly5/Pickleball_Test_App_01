@@ -7,7 +7,7 @@ from django.db import transaction
 from django.urls import reverse
 
 from .models import Division, Event, Flight, Player, Team, TeamMember
-from .pools import next_seed, pool_for_new_team
+from .pools import advancing, next_seed, pool_for_new_team, pool_sizes
 from .setup import SetupMode, active_teams, effective_plan, plan_grid
 
 
@@ -24,11 +24,22 @@ class BasicsForm(forms.ModelForm):
         help_text="An estimate. Leave blank for 15.",
     )
 
+    tournament_format = forms.ChoiceField(
+        choices=Event.Format.choices, widget=forms.RadioSelect, required=False, label="Format",
+    )
+
     class Meta:
         model = Event
-        fields = ["name", "start_date", "courts", "window_minutes", "game_minutes"]
+        fields = [
+            "name", "start_date", "courts", "window_minutes", "game_minutes",
+            "tournament_format", "third_place",
+        ]
+        labels = {"third_place": "Third-place match"}
 
-    field_order = ["name", "start_date", "weeks", "courts", "window_minutes", "game_minutes"]
+    field_order = [
+        "name", "start_date", "weeks", "courts", "window_minutes", "game_minutes",
+        "tournament_format", "third_place",
+    ]
 
     def __init__(self, *args, mode: SetupMode = "open", kind: str = Event.Type.LEAGUE, **kwargs):
         super().__init__(*args, **kwargs)
@@ -39,8 +50,11 @@ class BasicsForm(forms.ModelForm):
             if not self.instance.pk:
                 self.fields["window_minutes"].initial = 120
                 self.fields["game_minutes"].initial = 15
+            if not self.instance.tournament_format:
+                self.initial["tournament_format"] = Event.Format.POOLS
         else:
             del self.fields["window_minutes"], self.fields["game_minutes"]
+            del self.fields["tournament_format"], self.fields["third_place"]
             self.fields["weeks"].initial = self.instance.weeks.count() if self.instance.pk else 4
         if not self.instance.pk:
             self.fields["courts"].initial = 2
@@ -57,6 +71,9 @@ class BasicsForm(forms.ModelForm):
 
     def clean_game_minutes(self):
         return self.cleaned_data.get("game_minutes") or 15
+
+    def clean_tournament_format(self):
+        return self.cleaned_data.get("tournament_format") or Event.Format.POOLS
 
     @property
     def week_count(self) -> int:
@@ -314,24 +331,67 @@ class FlightGamesForm(forms.Form):
 
 
 class TournamentGamesForm(forms.Form):
-    """One tournament flight's single games-per-team number."""
+    """One tournament flight's games per team (within its pool) and teams advancing per pool.
+
+    A straight bracket has neither: its card only shows the bracket's size."""
 
     games = forms.IntegerField(min_value=1, max_value=20, label="Games per team")
+    advance = forms.IntegerField(
+        min_value=1, max_value=16, required=False, label="Teams advancing per pool"
+    )
 
     def __init__(self, flight: Flight, weeks: int = 1, data=None):
         self.flight = flight
         self.weeks = 1
+        event = flight.event
+        self.straight = event.straight_bracket
         n = active_teams(flight).count()
-        self.round_robin = plan_grid("once", n, 1, [])
+        self.pool_sizes = pool_sizes(flight) if event.uses_pools else []
+        # Games are played within a pool, so the full round robin is the largest pool's.
+        largest = max(self.pool_sizes, default=n)
+        self.round_robin = plan_grid("once", largest, 1, [])
         stored = list(flight.games_per_team_by_week)
-        current = plan_grid(effective_plan(flight, n, 1), n, 1, stored)
+        current = plan_grid(effective_plan(flight, largest, 1), largest, 1, stored)
+        games = current[0] if current else 1
+        if self.round_robin:
+            games = min(games, self.round_robin[0])
         super().__init__(
-            data, prefix=f"f{flight.pk}", initial={"games": current[0] if current else 1}
+            data,
+            prefix=f"f{flight.pk}",
+            initial={"games": games, "advance": advancing(flight)},
         )
+        if self.straight:
+            del self.fields["games"], self.fields["advance"]
+        elif not event.uses_pools:
+            del self.fields["advance"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if "advance" not in self.fields or "advance" in self.errors:
+            return cleaned
+        if cleaned.get("advance") is None:  # Left out of the post: keep the current value.
+            cleaned["advance"] = self.initial["advance"]
+        advance = cleaned["advance"]
+        if not self.pool_sizes:
+            return cleaned
+        smallest = min(self.pool_sizes)
+        if smallest >= 2 and advance > smallest:
+            self.add_error(
+                "advance",
+                f"Teams advancing per pool can't be more than {smallest}, the smallest pool.",
+            )
+        elif len(self.pool_sizes) == 1 and advance < 2:
+            self.add_error("advance", "With one pool, at least 2 teams must advance.")
+        return cleaned
 
     def override(self) -> tuple[str, list[int]]:
+        if self.straight:
+            return "custom", [0]
         games = self.cleaned_data["games"]
         return ("once" if [games] == self.round_robin else "custom"), [games]
+
+    def advance_value(self) -> int | None:
+        return self.cleaned_data.get("advance")
 
 
 class GamesForm:

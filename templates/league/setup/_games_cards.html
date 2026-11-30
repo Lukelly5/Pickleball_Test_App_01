@@ -14,6 +14,8 @@
   </div>
   {% if view.blocker %}
   <p role="alert" class="text-sm text-danger">{{ view.blocker }}</p>
+  {% elif card.straight %}
+  {% if card.bracket %}<p class="text-sm font-semibold text-ink">Bracket: {{ card.bracket }}</p>{% endif %}
   {% else %}
   <div class="grid gap-1">
     <label for="{{ card.games_id }}" class="text-sm font-semibold text-ink">Games per team</label>
@@ -27,9 +29,23 @@
     </div>
   </div>
   {% for error in card.games_errors %}<p class="text-sm text-danger">{{ error }}</p>{% endfor %}
+  {% if card.advance_name %}
+  <div class="grid gap-1">
+    <label for="{{ card.advance_id }}" class="text-sm font-semibold text-ink">Teams advancing per pool</label>
+    {% if card.inputs %}
+    <input type="number" min="1" max="16" id="{{ card.advance_id }}" name="{{ card.advance_name }}" value="{{ card.advance_value }}" class="w-20 rounded-[10px] border border-border px-2 py-1 text-center">
+    {% else %}
+    <span id="{{ card.advance_id }}" class="text-sm text-ink">{{ card.advance_value }}</span>
+    {% endif %}
+  </div>
+  {% for error in card.advance_errors %}<p class="text-sm text-danger">{{ error }}</p>{% endfor %}
   {% endif %}
+  {% if card.bracket %}<p class="text-sm text-muted-foreground">Bracket: {{ card.bracket }}</p>{% endif %}
+  {% endif %}
+  {% if not card.straight %}
   {% if view.summary %}<p class="text-sm font-semibold text-ink">{{ view.summary }}</p>{% endif %}
   {% for note in view.notes %}<p class="text-xs text-warn">{{ note }}</p>{% endfor %}
+  {% endif %}
 </section>
 {% else %}
 <section class="grid gap-3 rounded-[10px] border border-border p-4">

@@ -14,6 +14,7 @@ from django.utils.safestring import mark_safe
 from accounts.permissions import admin_required
 from ui.nav import optional_reverse
 
+from . import pools
 from .models import Event, Flight, Match, Player, Team
 from .scheduling import generate_event
 from .setup_preview import fit_view, plan_views
@@ -29,6 +30,7 @@ from .setup import (
     SetupLocked,
     SetupMode,
     editing,
+    ensure_pools,
     first_open_step,
     mark_stale,
     set_weeks,
@@ -43,6 +45,7 @@ from .setup_forms import (
     GamesForm,
     ScoringForm,
     TeamForm,
+    TournamentGamesForm,
     player_text,
 )
 
@@ -151,7 +154,12 @@ def basics_step(request, event: Event | None, step: str = "basics"):
         return render(request, template, frame_context(event, step, kind=kind, form=form))
     if mode == "completed":  # Read-only: Next and Back only navigate.
         return redirect(destination(event, step, request.POST.get("nav", "next")))
-    before = (event.start_date, event.courts, event.weeks.count()) if event else None
+    before = (
+        (event.start_date, event.courts, event.weeks.count(), event.tournament_format,
+         event.third_place)
+        if event
+        else None
+    )
     title_name = event.name if event else None
     form = BasicsForm(request.POST, instance=event, mode=mode, kind=kind)
     if form.is_valid():
@@ -187,10 +195,13 @@ def _save_basics(event: Event, step: str, form: BasicsForm, before: tuple) -> No
         form.instance.setup_step = max(row.setup_step, STEPS.index(step) + 1)
         form.save()
         weeks = form.week_count
-        if (form.instance.start_date, weeks) != (before[0], before[2]):
-            set_weeks(form.instance, weeks)
-        if (form.instance.start_date, form.instance.courts, weeks) != before:
-            mark_stale(form.instance)
+        event = form.instance
+        if (event.start_date, weeks) != (before[0], before[2]):
+            set_weeks(event, weeks)
+        ensure_pools(event)
+        after = (event.start_date, event.courts, weeks, event.tournament_format, event.third_place)
+        if after != before:
+            mark_stale(event)
 
 
 def scoring_step(request, event: Event, step: str = "scoring"):
@@ -269,11 +280,13 @@ def _event_flights(event: Event) -> list[Flight]:
     )
 
 
-def _flight_notes(flight: Flight) -> list[str]:
+def _flight_notes(flight: Flight, uses_pools: bool = False) -> list[str]:
     teams = list(active_teams(flight).prefetch_related("members"))
     notes = []
     if len(teams) < 2:
         notes.append(f"Add at least 2 teams to {flight.name} before generating.")
+    elif uses_pools and (problem := pools.pool_problem(flight)):
+        notes.append(problem)
     notes += [t.roster_problem() for t in teams if not t.roster_ok()]
     return notes
 
@@ -300,18 +313,39 @@ def _editable(team: Team, mode: SetupMode) -> bool:
     return mode != "completed" and team.withdrawn_at is None
 
 
+def _listed_teams(event: Event, flight: Flight) -> list[Team]:
+    """Leagues list teams in the order added; tournaments in seed order, withdrawn teams last."""
+    teams = list(flight.teams.select_related("pool").prefetch_related("members__player"))
+    if event.is_tournament:
+        return sorted(teams, key=lambda t: (t.withdrawn_at is not None, t.seed == 0, t.seed, t.pk))
+    return sorted(teams, key=lambda t: t.pk)
+
+
 def _team_context(request, event: Event, flight: Flight, form=None, team=None) -> dict:
     mode = setup_mode(event)
     # Withdrawn teams exist only once published; they stay listed, muted and not editable.
-    teams = list(flight.teams.order_by("pk").prefetch_related("members__player"))
+    teams = _listed_teams(event, flight)
+    pool_list = list(flight.pools.all()) if event.uses_pools else []
     if form is None:
         wanted = request.GET.get("edit") or ""
         team = next((t for t in teams if str(t.pk) == wanted and _editable(t, mode)), None)
         if team or (request.GET.get("add") and mode == "open"):
             form = TeamForm(flight=flight, team=team)
+    active = [t for t in teams if t.withdrawn_at is None]
     return {
         "flight": flight,
-        "teams": [{"team": t, "editable": _editable(t, mode)} for t in teams],
+        "teams": [
+            {
+                "team": t,
+                "editable": _editable(t, mode),
+                "seed": active.index(t) + 1 if t.withdrawn_at is None else None,
+                "first": bool(active) and t == active[0],
+                "last": bool(active) and t == active[-1],
+            }
+            for t in teams
+        ],
+        "seeding": event.is_tournament,
+        "pools": pool_list,
         "form": form,
         "editing_team": team,
         "player_options": _player_options(event, limit=50),
@@ -332,7 +366,7 @@ def teams_step(request, event: Event, step: str = "teams"):
                 {
                     "flight": f,
                     "count": active_teams(f).count(),
-                    "notes": _flight_notes(f),
+                    "notes": _flight_notes(f, event.uses_pools),
                     "current": f == flight,
                 }
                 for f in flights
@@ -342,8 +376,11 @@ def teams_step(request, event: Event, step: str = "teams"):
 
     if request.method != "POST":
         return render(request, template, page())
-    typed = any((request.POST.get(f) or "").strip() for f in ("name", "player1", "player2"))
     nav_only = request.POST.get("action") != "save_team"
+    if flight is not None and nav_only and event.is_tournament:
+        if _seeds_and_pools(request, event, flight):
+            return redirect(f"{step_url(event, step)}?flight={flight.pk}")
+    typed = any((request.POST.get(f) or "").strip() for f in ("name", "player1", "player2"))
     if nav_only and not typed:
         try:
             with editing(event) as row:
@@ -394,6 +431,60 @@ def teams_step(request, event: Event, step: str = "teams"):
     return render(request, template, page(form=form, team=team))
 
 
+POOLS_RANGE = "Pick between 1 and 8 pools."
+
+
+def _pool_changes(request, flight: Flight) -> tuple[int | None, dict[Team, object]]:
+    """A new pool count (None when unchanged), or else the teams moved to another pool."""
+    current = flight.pools.count()
+    raw = (request.POST.get("pools") or "").strip()
+    count = int(raw) if raw.isascii() and raw.isdigit() else None
+    if raw and count is not None and count != current:
+        return count, {}
+    by_pk = {str(p.pk): p for p in flight.pools.all()}
+    moves = {}
+    for team in active_teams(flight):
+        pool = by_pk.get(request.POST.get(f"pool_of_{team.pk}", ""))
+        if pool is not None and pool.pk != team.pool_id:
+            moves[team] = pool
+    return None, moves
+
+
+def _seeds_and_pools(request, event: Event, flight: Flight) -> bool:
+    """Apply a posted seed move, pool count or pool moves on a tournament's Teams step.
+
+    Returns True when the post asked for one of these (stay on the page), False for plain
+    navigation, which applies pool edits typed before Next but never blocks on them."""
+    seed = request.POST.get("seed") or ""
+    explicit = bool(seed) or request.POST.get("action") == "pools"
+    team, direction = None, None
+    if seed:
+        pk, _, direction = seed.partition(":")
+        team = _team_of(flight, pk)
+        if team is None or team.withdrawn_at or direction not in ("up", "down"):
+            return True
+    count, moves = _pool_changes(request, flight) if event.uses_pools else (None, {})
+    if count is not None and not 1 <= count <= 8:
+        if explicit:
+            messages.error(request, POOLS_RANGE)
+        count = None
+    if team is None and count is None and not moves:
+        return explicit
+    try:
+        with editing(event) as row:
+            if team is not None:
+                pools.move_seed(team, direction)
+            if count is not None:
+                pools.set_pool_count(flight, count)
+            for moved, pool in moves.items():
+                pools.move_team(moved, pool)
+            mark_stale(row)
+    except SetupLocked as exc:
+        if explicit:
+            messages.error(request, str(exc))
+    return explicit
+
+
 @admin_required
 def event_team_row(request, pk):
     event = setup_event(request, pk)
@@ -436,18 +527,55 @@ def player_search(request, pk):
     )
 
 
+def _bracket_text(size: int) -> str:
+    rounds = (size - 1).bit_length()
+    return f"{size} teams · {rounds} {'round' if rounds == 1 else 'rounds'}"
+
+
+def _bound_int(field, fallback: int) -> int:
+    try:
+        return int(field.value())
+    except (TypeError, ValueError):
+        return fallback
+
+
 def _tournament_card(sub, view, locked: bool) -> dict:
+    card = {
+        "view": view,
+        "straight": sub.straight,
+        "inputs": not locked and view.blocker is None,
+        "bracket": None,
+    }
+    if sub.straight:
+        if view.team_count >= 2:
+            card["bracket"] = _bracket_text(view.team_count)
+        return card
     field = sub["games"]
     value = field.value() if sub.is_bound else (view.grid[0] if view.grid else 1)
-    return {
-        "view": view,
+    if not sub.is_bound and sub.round_robin:
+        value = min(value, sub.round_robin[0])
+    card.update({
         "games_name": field.html_name,
         "games_id": field.id_for_label,
         "games_value": value,
         "games_errors": field.errors if sub.is_bound else [],
         "round_robin": sub.round_robin[0] if sub.round_robin else None,
-        "inputs": not locked and view.blocker is None,
-    }
+    })
+    if "advance" in sub.fields:
+        advance = sub["advance"]
+        shown = advance.value() if sub.is_bound else None
+        if shown in (None, ""):
+            shown = advance.initial
+        card.update({
+            "advance_name": advance.html_name,
+            "advance_id": advance.id_for_label,
+            "advance_value": shown,
+            "advance_errors": advance.errors if sub.is_bound else [],
+        })
+        size = len(sub.pool_sizes) * _bound_int(advance, sub.initial["advance"])
+        if size >= 2:
+            card["bracket"] = _bracket_text(size)
+    return card
 
 
 def _cards(form: GamesForm, views, locked: bool) -> list[dict]:
@@ -506,6 +634,7 @@ def _save_games(event: Event, form: GamesForm) -> None:
     with editing(event) as row:
         before = {f.flight.pk: list(f.flight.games_per_team_by_week) for f in form.forms}
         presets = False
+        advancing_changed = False
         for sub in form.forms:
             plan, grid = sub.override()
             flight = sub.flight
@@ -514,7 +643,13 @@ def _save_games(event: Event, form: GamesForm) -> None:
                 flight.games_per_team_by_week = grid
             else:
                 presets = True
-            flight.save(update_fields=["games_plan", "games_per_team_by_week"])
+            fields = ["games_plan", "games_per_team_by_week"]
+            advance = sub.advance_value() if isinstance(sub, TournamentGamesForm) else None
+            if advance is not None and advance != flight.advance_per_pool:
+                flight.advance_per_pool = advance
+                fields.append("advance_per_pool")
+                advancing_changed = True
+            flight.save(update_fields=fields)
         if presets:
             refresh_grids(row)
         after = {
@@ -523,7 +658,7 @@ def _save_games(event: Event, form: GamesForm) -> None:
         }
         row.setup_step = max(row.setup_step, len(STEPS))
         row.save(update_fields=["setup_step"])
-        if after != before:
+        if after != before or advancing_changed:
             mark_stale(row)
 
 

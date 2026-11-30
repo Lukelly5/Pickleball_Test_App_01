@@ -8,6 +8,7 @@ import scheduler
 from django.db import transaction
 
 from league.models import Division, Event, Flight, Match, Team
+from league.pools import pool_problem, set_pool_count
 
 STEPS: tuple[str, ...] = ("basics", "scoring", "flights", "teams", "games")
 STEP_LABELS = {
@@ -123,6 +124,7 @@ def sync_flights(event: Event, cells: set[tuple[str, str]], confirm: bool) -> li
         for level, fmt in sorted(cells - existing.keys()):
             division, _ = Division.objects.get_or_create(event=event, level=level)
             Flight.objects.create(division=division, format=fmt, games_plan="")
+        ensure_pools(event)
         for flight in doomed:
             Match.objects.filter(flight=flight).delete()
             flight.delete()
@@ -130,6 +132,14 @@ def sync_flights(event: Event, cells: set[tuple[str, str]], confirm: bool) -> li
         if doomed:
             mark_stale(event)
     return []
+
+
+def ensure_pools(event: Event) -> None:
+    """A pool-play tournament's flights each have at least Pool A."""
+    if not event.uses_pools:
+        return
+    for flight in Flight.objects.filter(division__event=event, pools__isnull=True):
+        set_pool_count(flight, 1)
 
 
 def delete_team(team: Team) -> None:
@@ -142,8 +152,10 @@ def delete_team(team: Team) -> None:
         refresh_grids(event)
 
 
-def _flight_teams_ready(flight: Flight) -> bool:
+def _flight_teams_ready(flight: Flight, uses_pools: bool = False) -> bool:
     teams = list(active_teams(flight).prefetch_related("members"))
+    if uses_pools and pool_problem(flight):
+        return False
     return len(teams) >= 2 and all(t.roster_ok() for t in teams)
 
 
@@ -152,7 +164,9 @@ def step_done(event: Event) -> dict[str, bool]:
     weeks = event.weeks.count()
     extra = {
         "flights": bool(flights),
-        "teams": bool(flights) and all(_flight_teams_ready(f) for f in flights),
+        "teams": bool(flights) and all(
+            _flight_teams_ready(f, event.uses_pools) for f in flights
+        ),
         "games": bool(flights) and all(len(f.games_per_team_by_week) == weeks for f in flights),
     }
     return {

@@ -10,6 +10,14 @@
   {% include "components/form_field.html" with field=form.window_minutes only %}
   {% include "components/form_field.html" with field=form.game_minutes only %}
 </div>
+<fieldset class="grid gap-2"{% if form.tournament_format.field.disabled %} disabled{% endif %}>
+  <legend class="mb-1 text-sm font-semibold text-ink">{{ form.tournament_format.label }}</legend>
+  {% for radio in form.tournament_format %}
+  <label class="inline-flex items-center gap-2 text-sm text-ink">{{ radio.tag }}{{ radio.choice_label }}</label>
+  {% endfor %}
+  {% for error in form.tournament_format.errors %}<p class="text-sm text-danger">{{ error }}</p>{% endfor %}
+</fieldset>
+{% include "components/form_field.html" with field=form.third_place only %}
 {% else %}
 <div class="grid gap-5 md:grid-cols-3">
   {% include "components/form_field.html" with field=form.start_date only %}
