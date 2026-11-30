@@ -31,6 +31,7 @@ urlpatterns = [
     path("events/<int:pk>/schedule/", event_views.event_schedule, name="event_schedule"),
     path("events/<int:pk>/standings/", standings_views.event_standings, name="event_standings"),
     path("events/<int:pk>/teams/", standings_views.event_teams, name="event_teams"),
+    path("events/<int:pk>/bracket/", bracket_views.event_bracket, name="event_bracket"),
     path(
         "events/<int:pk>/bracket/start/<int:flight_pk>/",
         bracket_views.bracket_start,
@@ -60,6 +61,7 @@ urlpatterns = [
         name="match_score_clear",
     ),
     path("s/<str:token>/schedule/", event_views.share_schedule, name="share_schedule"),
+    path("s/<str:token>/bracket/", bracket_views.share_bracket, name="share_bracket"),
     path("s/<str:token>/standings/", standings_views.share_standings, name="share_standings"),
     path("s/<str:token>/teams/", standings_views.share_teams, name="share_teams"),
     path("tonight/", event_views.tonight, name="tonight"),

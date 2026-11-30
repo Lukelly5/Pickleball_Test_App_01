@@ -1,0 +1,50 @@
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <span></span>
+  {% include "league/event/_filters.html" with url=url divisions=divisions flights=flights division=division flight=flight only %}
+</div>
+
+{% if confirm %}
+<div role="alertdialog" class="card mt-4 grid gap-3 p-4">
+  <p class="text-sm font-semibold text-ink">{{ confirm }}</p>
+  <div class="flex gap-2">
+    <form method="post" action="{% url 'bracket_start' event.pk flight_obj.pk %}">{% csrf_token %}<input type="hidden" name="confirm" value="1"><button type="submit" class="btn">Start bracket</button></form>
+    <a href="{{ url }}?flight={{ flight_obj.pk }}" class="btn" data-variant="outline">Cancel</a>
+  </div>
+</div>
+{% endif %}
+
+{% if page %}
+  {% if page.champion %}<p class="mt-4 text-lg font-extrabold text-ink">Champion: {{ page.champion }}</p>{% endif %}
+  {% if page.clashes %}
+  <ul class="mt-4 grid gap-1" aria-label="Clashes">{% for clash in page.clashes %}<li role="alert" class="text-sm font-semibold text-danger">{{ clash }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if page.can_start %}
+  <form method="post" action="{% url 'bracket_start' event.pk flight_obj.pk %}" class="mt-4">{% csrf_token %}<button type="submit" class="btn" data-variant="outline">Start bracket now</button></form>
+  {% endif %}
+  <div class="mt-4 overflow-x-auto snap-x snap-mandatory">
+    <div class="relative" style="width:{{ page.width }}px">
+      <div class="relative h-8">
+        {% for col in page.columns %}<h3 class="absolute snap-start text-sm font-extrabold text-ink" style="left:{{ col.left }}px;width:250px">{{ col.name }}</h3>{% endfor %}
+      </div>
+      <div class="relative" style="height:{{ page.height }}px" data-stage>
+        {% for c in page.connectors %}
+        <div aria-hidden="true" class="absolute rounded-r-xl border-y border-r border-border" style="left:{{ c.left }}px;top:{{ c.top }}px;height:{{ c.height }}px;width:20px"></div>
+        <div aria-hidden="true" class="absolute border-t border-border" style="left:{{ c.left|add:20 }}px;top:{% widthratio c.height 2 1 as half %}{{ c.top|add:half }}px;width:20px"></div>
+        {% endfor %}
+        {% for col in page.columns %}{% for card in col.cards %}
+        <div class="absolute" style="left:{{ card.left }}px;top:{{ card.top }}px;width:250px;height:124px">{% include "league/event/_bracket_card.html" %}</div>
+        {% endfor %}{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% if page.third_place %}
+  <section class="mt-6 border-t border-border pt-4" aria-label="Third place">
+    <h3 class="mb-2 text-sm font-extrabold text-ink">Third place</h3>
+    <div style="width:250px;height:124px">{% with card=page.third_place %}{% include "league/event/_bracket_card.html" %}{% endwith %}</div>
+  </section>
+  {% endif %}
+{% else %}
+  <div class="mt-5 card px-6 py-10 text-center">
+    <p class="text-sm text-muted-foreground">The bracket appears once the schedule is generated.</p>
+  </div>
+{% endif %}

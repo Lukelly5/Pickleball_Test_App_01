@@ -34,7 +34,10 @@ def event_tabs(event, active: str, *, token: str | None = None, admin: bool = Fa
     def url(key: str) -> str:
         return reverse(f"share_{key}", args=[token]) if token else reverse(f"event_{key}", args=[event.pk])
 
-    tabs = [NavLink(label, url(key), "", key == active) for key, label in TABS]
+    keys = list(TABS)
+    if event.is_tournament:
+        keys.insert(1, ("bracket", "Bracket"))
+    tabs = [NavLink(label, url(key), "", key == active) for key, label in keys]
     if admin and token is None:
         settings_url = optional_reverse("event_settings", event.pk)
         if settings_url:

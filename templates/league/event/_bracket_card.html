@@ -1,0 +1,16 @@
+{% comment %}One bracket match. Needs card; positioned by the caller.{% endcomment %}
+<article data-card="{{ card.match_id }}" class="card grid h-full gap-1 p-2">
+  <div class="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <span>{{ card.header }}</span>
+    {% if card.chip %}<span data-chip class="rounded-full px-2 normal-case tracking-normal {% if card.chip == 'Up next' %}bg-accent text-brand{% else %}bg-muted text-muted-foreground{% endif %}">{{ card.chip }}</span>{% endif %}
+  </div>
+  {% for row in card.rows %}
+  <div class="flex items-center gap-2 rounded-md px-1 py-1 text-sm{% if row.mine %} bg-accent{% endif %}{% if row.winner %} font-bold{% endif %}"{% if row.winner %} data-winner{% endif %}>
+    <span class="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{% if row.seed %}{{ row.seed }}{% endif %}</span>
+    <span class="min-w-0 truncate {% if row.tbd or row.dim %}text-muted-foreground{% else %}text-ink{% endif %}"{% if row.tbd %} data-tbd{% endif %}>{{ row.name }}</span>
+    {% if row.mine %}<span data-you class="rounded-full bg-accent px-2 text-[11px] font-semibold text-brand">You</span>{% endif %}
+    <span class="ml-auto whitespace-nowrap text-xs tabular-nums {% if row.dim %}text-muted-foreground{% else %}text-ink{% endif %}">{{ row.scores }}</span>
+    <span class="w-3 shrink-0 text-brand" aria-hidden="true">{% if row.winner %}&#9664;{% endif %}</span>
+  </div>
+  {% endfor %}
+</article>
