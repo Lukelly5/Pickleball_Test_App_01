@@ -47,9 +47,14 @@ After Generate, the schedule opens at `/events/<id>/preview/` (My Events links t
 
 My Events has Create league and Create tournament. A tournament uses the same five steps, with these differences:
 
-- Basics asks for a date, a time window and a game length (default 15 minutes) instead of weeks.
-- Games plan has one "games per team" number per flight, starting at a full round robin.
-- A fit check above the flights updates as you type. For example: "28 games need 7 rounds on 4 courts (~1h 45m). Your 60-minute window fits 4 rounds. Add courts, extend the window, or lower games per team to 4." It only warns. Generate still works, and a warning toast repeats the message.
+- Basics asks for a date, a time window and a game length (default 15 minutes) instead of weeks. It also picks the **format**: "Pool play, then bracket" (default) or "Straight bracket", and an optional third-place match.
+- Teams can be put in seed order. For pool play, each flight has a number of pools (default 1); teams are spread across them in snake order by seed, and you can move a team to another pool.
+- Games plan has one "games per team" number per flight (within its pool), starting at a full round robin, plus "teams advancing per pool" (default 4).
+- A fit check above the flights covers the whole day, pool games and bracket, and updates as you type. For example: "31 games need 9 rounds on 4 courts (~2h 15m). Your 60-minute window fits 4 rounds. Add courts, extend the window, or lower games per team to 2." It only warns. Generate still works, and a warning toast repeats the message.
+- Generate places pool play and the whole single-elimination bracket up front, every game with a round and court. Undecided bracket sides show where their team comes from ("Pool A #1", "Winner SF1", "Seed 3").
+- The semifinals (or first bracket round) fill when the flight's last pool game ends; winners then advance as scores go in. Pool scores can be corrected until the first bracket game is played; a bracket result can't change once the next round has been played. A withdrawn team forfeits its next bracket game. Admins can **Start bracket now** on the Bracket tab, which cancels unplayed pool games and seeds from the current standings.
+- The **Bracket** tab (also on the share link) shows one column per round with connectors, the third-place match and the champion. Standings show one table per pool and count pool games only.
+- Admins see a warning on Schedule, Bracket and preview when a player on two flights is (or could be) in two games in one round.
 - Schedule, preview, standings and score pages drop the "Week 1" labels.
 
 ## Event page and share link
@@ -95,7 +100,7 @@ Standings (`/events/<id>/standings/`) shows one table per flight, computed from 
 
 ## Demo data
 
-`seed_demo` creates the organization "Waco Regional (Demo)" with a 6-flight league and an 8-team tournament, and two logins at `/login/`, both with the password `pickleball`:
+`seed_demo` creates the organization "Waco Regional (Demo)" with a 6-flight league and an 8-team tournament (two pools of 4, top 2 advance to semifinals, with a third-place match), and two logins at `/login/`, both with the password `pickleball`:
 
 - `admin@example.com` - the organization admin.
 - `player@example.com` - a player on two flights (Men's and Mixed) of the league.

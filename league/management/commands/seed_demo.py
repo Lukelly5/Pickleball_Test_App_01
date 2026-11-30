@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.invites import issue_invite
 from accounts.models import Organization, User
 from league.models import Division, Event, Flight, Invite, Player, Team, TeamMember
+from league import pools
 from league.scheduling import generate_event
 
 ORG_NAME = "Waco Regional (Demo)"
@@ -133,10 +134,20 @@ class Command(BaseCommand):
             window_minutes=120,
             game_minutes=15,
             setup_step=5,
+            tournament_format=Event.Format.POOLS,
+            third_place=True,
         )
         tournament.set_week_count(1)
         division = Division.objects.create(event=tournament, level=Division.Level.INTERMEDIATE)
-        self._flight(division, Flight.Format.MIXED, 8, [7])
+        # Two pools of 4 (a full round robin each), top 2 advance to semifinals.
+        self._flight(division, Flight.Format.MIXED, 8, [3])
+        flight = division.flights.get()
+        for seed, team in enumerate(flight.teams.order_by("pk"), start=1):
+            team.seed = seed
+            team.save(update_fields=["seed"])
+        flight.advance_per_pool = 2
+        flight.save(update_fields=["advance_per_pool"])
+        pools.set_pool_count(flight, 2)
 
         games = sum(len(generate_event(e).matches) for e in (league, tournament))
         # The league is published so the player login has games to see; the tournament stays a draft.

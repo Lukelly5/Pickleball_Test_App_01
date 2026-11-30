@@ -39,11 +39,11 @@ A Django web app that lets the Director of Pickleball at Waco Regional set teams
 
 | Phase | What ships | Notes |
 | --- | --- | --- |
-| 1 (class v1) | Leagues and tournaments with fixed 2-player teams; scheduler with preview/swap/publish; admin + player accounts; customizable scoring; standings; Tonight view | Setup screens desktop-first; Tonight, score entry and My Games phone-first (used courtside) |
-| 2 | Scramble (rotating partners, individual standings); playoff brackets; player self-signup | Data model is ready for Scramble |
+| 1 (class v1) | Leagues and tournaments with fixed 2-player teams; scheduler with preview/swap/publish; admin + player accounts; customizable scoring; standings; Tonight view; tournament pool play and single-elimination brackets | Brackets moved up from phase 2 (slice 9, Nov 2026): pools or straight bracket, seeding, byes, optional third place. Setup screens desktop-first; Tonight, score entry and My Games phone-first (used courtside) |
+| 2 | Scramble (rotating partners, individual standings); player self-signup | Data model is ready for Scramble |
 | 3 | AI chatbot that fills the setup form from plain English; installable mobile app; notifications | Chatbot calls the same scheduler |
 
-**Out of scope for v1:** game start times (she sets arrival time herself), payments, court reservations, notifications, Scramble, brackets. Also out for v1, but hooked in the data model (Section 7): cancelling or making up a week, substitute players, adding a team after publishing.
+**Out of scope for v1:** game start times (she sets arrival time herself), payments, court reservations, notifications, Scramble, league playoff brackets (tournament brackets shipped in v1). Also out for v1, but hooked in the data model (Section 7): cancelling or making up a week, substitute players, adding a team after publishing.
 
 ## 2. User types and permissions
 

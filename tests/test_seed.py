@@ -18,7 +18,7 @@ def debug_on(settings):
 
 def test_seed_creates_demo():
     call_command("seed_demo")
-    assert Event.objects.count() == 2 and Flight.objects.count() == 7 and Match.objects.count() == 143
+    assert Event.objects.count() == 2 and Flight.objects.count() == 7 and Match.objects.count() == 128
     assert User.objects.get(email="admin@example.com").check_password("pickleball")
     assert Organization.objects.get().name == "Waco Regional (Demo)"
     league = Event.objects.get(name="Spring Tuesday League")
@@ -26,6 +26,13 @@ def test_seed_creates_demo():
     assert league_counts == [4, 4, 5, 5, 6, 6]
     tournament = Event.objects.get(name="March Madness Shootout")
     assert [f.teams.count() for f in Flight.objects.filter(division__event=tournament)] == [8]
+    # Pools of 4 (6 games each), top 2 advance: semis, final and third place.
+    assert (tournament.tournament_format, tournament.third_place) == ("pools", True)
+    flight = Flight.objects.get(division__event=tournament)
+    assert flight.advance_per_pool == 2
+    assert sorted(p.teams.count() for p in flight.pools.all()) == [4, 4]
+    assert Match.objects.filter(flight=flight, stage="pool").count() == 12
+    assert Match.objects.filter(flight=flight, stage="bracket").count() == 4
 
 
 def test_seed_league_has_a_player_on_two_flights_each_division():
@@ -39,13 +46,13 @@ def test_seed_twice_does_not_duplicate(capsys):
     call_command("seed_demo")
     call_command("seed_demo")
     assert "Demo data already exists. Use --reset to rebuild it." in capsys.readouterr().out
-    assert Match.objects.count() == 143
+    assert Match.objects.count() == 128
 
 
 def test_seed_reset_rebuilds():
     call_command("seed_demo")
     call_command("seed_demo", "--reset")
-    assert Event.objects.count() == 2 and Match.objects.count() == 143 and User.objects.count() == 2
+    assert Event.objects.count() == 2 and Match.objects.count() == 128 and User.objects.count() == 2
 
 
 def test_seed_does_not_touch_a_real_organization():
