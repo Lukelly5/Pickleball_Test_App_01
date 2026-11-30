@@ -13,7 +13,7 @@ from django.db import transaction
 
 from accounts.roles import player_for
 from league.models import Event, GameScore, Match, Week
-from league.schedule_edits import GONE
+from league.schedule_edits import GONE, UNFILLED
 from league.scoring import Format, ScoreCheck, check_score
 
 ADMIN_LOCKED = "An admin has already scored this match."
@@ -109,6 +109,8 @@ def _lock(event: Event, match_id: int) -> tuple[Event, Match]:
     )
     if match is None:
         raise ScoreRefused(GONE)
+    if not match.has_teams:
+        raise ScoreRefused(UNFILLED)
     return locked, match
 
 

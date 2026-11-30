@@ -53,12 +53,14 @@ class Table:
     level: str
     after_week: int | None
     rows: tuple[Row, ...]
+    pool: str = ""  # pool name for a pools tournament, else ""
 
 
 def _counted(event: Event, today: date, flight_ids=None) -> list[Match]:
-    """Final matches in live weeks, minus withdrawal forfeits whose week hasn't come."""
+    """Final pool-play matches in live weeks, minus withdrawal forfeits whose week hasn't
+    come. Bracket matches never count."""
     matches = Match.objects.filter(
-        flight__division__event=event, status=Match.Status.FINAL
+        flight__division__event=event, status=Match.Status.FINAL, stage=Match.Stage.POOL
     ).exclude(week__status=Week.Status.CANCELLED)
     if flight_ids is not None:
         matches = matches.filter(flight_id__in=flight_ids)
@@ -125,6 +127,65 @@ def _break_tie(run: list[_Tally], matches: list[Match]) -> list[_Tally]:
     return sorted(run, key=lambda t: t.team.name.lower())
 
 
+def _table(
+    flight: Flight, teams: list, matches: list[Match], my_team_ids: frozenset[int], pool: str = ""
+) -> Table:
+    tallies = {t.pk: _Tally(t) for t in teams}
+    for m in matches:
+        for team_id, mine_side in ((m.team_a_id, True), (m.team_b_id, False)):
+            tally = tallies[team_id]
+            tally.gp += 1
+            tally.w += m.winner_id == team_id
+            if m.forfeited_by_id is None:
+                for g in m.games.all():
+                    tally.pf += g.points_a if mine_side else g.points_b
+                    tally.pa += g.points_b if mine_side else g.points_a
+    ordered = _order(list(tallies.values()), matches)
+    rows = tuple(
+        Row(
+            rank,
+            t.team.pk,
+            t.team.name,
+            t.gp,
+            t.w,
+            t.l,
+            t.pf,
+            t.pa,
+            t.diff,
+            t.team.withdrawn_at is not None,
+            t.team.pk in my_team_ids,
+        )
+        for rank, t in enumerate(ordered, start=1)
+    )
+    after = max((m.week.number for m in matches), default=None)
+    return Table(flight.pk, flight.name, flight.division.level, after, rows, pool)
+
+
+def _pool_tables(
+    flight: Flight, matches: list[Match], my_team_ids: frozenset[int]
+) -> list[Table]:
+    teams = list(flight.teams.all())
+    tables = []
+    for pool in flight.pools.order_by("name"):
+        ids = {t.pk for t in teams if t.pool_id == pool.pk}
+        in_pool = [m for m in matches if m.team_a_id in ids and m.team_b_id in ids]
+        tables.append(
+            _table(flight, [t for t in teams if t.pk in ids], in_pool, my_team_ids, pool.name)
+        )
+    return tables
+
+
+def pool_table(
+    event: Event, flight: Flight, pool, today: date, my_team_ids: frozenset[int] = frozenset()
+) -> Table:
+    """One pool's table: the same rows and order as standings(), for that pool only."""
+    matches = _counted(event, today, [flight.pk])
+    ids = set(flight.teams.filter(pool=pool).values_list("pk", flat=True))
+    in_pool = [m for m in matches if m.team_a_id in ids and m.team_b_id in ids]
+    teams = [t for t in flight.teams.all() if t.pk in ids]
+    return _table(flight, teams, in_pool, my_team_ids, pool.name)
+
+
 def standings(
     event: Event,
     division: str,
@@ -132,12 +193,15 @@ def standings(
     my_team_ids: frozenset[int],
     today: date,
 ) -> list[Table]:
+    """One table per flight; per pool for a pools tournament; none for a straight bracket."""
+    if event.straight_bracket:
+        return []
     flights = Flight.objects.filter(division__event=event).select_related("division")
     if flight:
         flights = flights.filter(pk=flight)
     elif division:
         flights = flights.filter(division__level=division)
-    flights = list(flights.prefetch_related("teams").order_by("division__pk", "pk"))
+    flights = list(flights.prefetch_related("teams", "pools").order_by("division__pk", "pk"))
 
     matches = _counted(event, today, [f.pk for f in flights])
     by_flight: dict[int, list[Match]] = {}
@@ -147,35 +211,10 @@ def standings(
     tables = []
     for f in flights:
         flight_matches = by_flight.get(f.pk, [])
-        tallies = {t.pk: _Tally(t) for t in f.teams.all()}
-        for m in flight_matches:
-            for team_id, mine_side in ((m.team_a_id, True), (m.team_b_id, False)):
-                tally = tallies[team_id]
-                tally.gp += 1
-                tally.w += m.winner_id == team_id
-                if m.forfeited_by_id is None:
-                    for g in m.games.all():
-                        tally.pf += g.points_a if mine_side else g.points_b
-                        tally.pa += g.points_b if mine_side else g.points_a
-        ordered = _order(list(tallies.values()), flight_matches)
-        rows = tuple(
-            Row(
-                rank,
-                t.team.pk,
-                t.team.name,
-                t.gp,
-                t.w,
-                t.l,
-                t.pf,
-                t.pa,
-                t.diff,
-                t.team.withdrawn_at is not None,
-                t.team.pk in my_team_ids,
-            )
-            for rank, t in enumerate(ordered, start=1)
-        )
-        after = max((m.week.number for m in flight_matches), default=None)
-        tables.append(Table(f.pk, f.name, f.division.level, after, rows))
+        if event.uses_pools:
+            tables.extend(_pool_tables(f, flight_matches, my_team_ids))
+        else:
+            tables.append(_table(f, list(f.teams.all()), flight_matches, my_team_ids))
     return tables
 
 

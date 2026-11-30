@@ -16,6 +16,7 @@ from .event_views import _my_team_ids, _render, draft_guard, member_event
 from .filters import to_int
 from .models import Match
 from .score_edits import (
+    UNFILLED,
     ScoreRefused,
     can_manage,
     can_score,
@@ -143,7 +144,11 @@ def _load(request, pk: int, match_pk: int):
     event = member_event(request, pk)
     if guard := draft_guard(request, event):
         return event, None, guard
-    return event, _match(event, match_pk), None
+    match = _match(event, match_pk)
+    if not match.has_teams:  # a bracket match whose teams aren't decided yet
+        messages.error(request, UNFILLED)
+        return event, None, _back(event, match)
+    return event, match, None
 
 
 def _read_check(request, event, match: Match) -> ScoreCheck:

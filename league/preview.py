@@ -113,7 +113,7 @@ def _tile_keys(tile: Tile, read_only: bool) -> tuple[str, ...]:
     if read_only or tile.locked or tile.faded:
         return ()
     if tile.kind == "game":
-        return (tile.key, *(s.key for s in tile.teams))
+        return (tile.key, *(s.key for s in tile.teams if not s.tbd))
     if tile.kind == "open":
         return (tile.key,)
     return ()
@@ -200,9 +200,7 @@ def build_board(event: Event, state: dict) -> Board:
                 kind, key = "game", f"g{m.pk}"
                 locked = (
                     m.pk in scored
-                    or not m.has_teams
-                    or m.team_a.withdrawn_at is not None
-                    or m.team_b.withdrawn_at is not None
+                    or any(t is not None and t.withdrawn_at for t in (m.team_a, m.team_b))
                     or read_only
                 )
             row.append(

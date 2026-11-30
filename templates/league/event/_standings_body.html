@@ -1,4 +1,8 @@
-{% if empty %}
+{% if event.straight_bracket %}
+<div class="card px-6 py-10 text-center">
+  <p class="text-sm text-muted-foreground">This tournament is a straight bracket, so there are no standings. <a href="/events/{{ event.pk }}/bracket/" class="font-semibold text-brand underline">See the bracket</a>.</p>
+</div>
+{% elif empty %}
 <div class="card px-6 py-10 text-center">
   <p class="text-sm text-muted-foreground">Standings appear after the first score is entered.</p>
 </div>
@@ -7,8 +11,8 @@
   {% include "league/event/_filters.html" with url=url divisions=divisions flights=flights division=division flight=flight only %}
 </div>
 {% for table in tables %}
-<section class="card mt-4 overflow-hidden" aria-label="{{ table.flight_name }}">
-  <h2 class="px-4 pt-4 text-lg font-extrabold text-ink">{% if table.after_week %}{{ table.flight_name }}{% if not event.is_tournament %} — after Week {{ table.after_week }}{% endif %}{% else %}{{ table.flight_name }} <span class="text-sm font-semibold text-muted-foreground">No scores yet</span>{% endif %}</h2>
+<section class="card mt-4 overflow-hidden" aria-label="{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %}">
+  <h2 class="px-4 pt-4 text-lg font-extrabold text-ink">{% if table.after_week %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %}{% if not event.is_tournament %} — after Week {{ table.after_week }}{% endif %}{% else %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %} <span class="text-sm font-semibold text-muted-foreground">No scores yet</span>{% endif %}</h2>
   <table class="mt-2 w-full text-sm">
     <thead>
       <tr class="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
