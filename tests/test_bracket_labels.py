@@ -7,7 +7,7 @@ import pytest
 
 from league.bracket_labels import side_label, source_label, stage_name
 from league.models import Event, Match
-from league.my_games import _next_up
+from league.my_games import next_up_for
 from league.scheduling import generate_event
 from tests.factories import admin_of
 from tests.test_bracket_generate import tournament, w1
@@ -84,7 +84,7 @@ def test_my_games_opponent_tbd():
     semi.week.date = date(2030, 1, 1)
     semi.week.save()
     # Seed 1 waits in a semifinal; its earlier matches are none (bye).
-    up = _next_up([top], date(2029, 12, 31))
+    up = next_up_for([top], date(2029, 12, 31))
     assert up.opponent.startswith("TBD (Winner ")
     assert up.opponent == f"TBD ({side_label(semi, 'b')})"
 

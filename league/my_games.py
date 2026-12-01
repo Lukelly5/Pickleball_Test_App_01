@@ -37,7 +37,7 @@ class MyTeam:
     standings_url: str
 
 
-def _next_up(teams: list[Team], today: date) -> NextUp | None:
+def next_up_for(teams: list[Team], today: date) -> NextUp | None:
     mine = {t.pk for t in teams if t.withdrawn_at is None}
     match = (
         Match.objects.filter(
@@ -115,4 +115,4 @@ def my_games_page(
                 standings_url=reverse("event_standings", args=[event.pk]) + query,
             )
         )
-    return (_next_up(teams, today) if teams else None), my_teams
+    return (next_up_for(teams, today) if teams else None), my_teams
