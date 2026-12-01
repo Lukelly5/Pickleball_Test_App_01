@@ -107,7 +107,8 @@ def my_games_page(
                 name=team.name,
                 event_name=event.name,
                 flight_name=team.flight.name,
-                record=records.get(team.pk, "0–0"),
+                # A straight bracket has no standings, so no win–loss record to show.
+                record="" if event.straight_bracket else records.get(team.pk, "0–0"),
                 withdrawn=team.withdrawn_at is not None,
                 completed=event.status == Event.Status.COMPLETED,
                 schedule_url=reverse("event_schedule", args=[event.pk]) + query,

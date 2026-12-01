@@ -211,7 +211,7 @@ def standings(
     tables = []
     for f in flights:
         flight_matches = by_flight.get(f.pk, [])
-        if event.uses_pools:
+        if event.uses_pools and f.pools.exists():
             tables.extend(_pool_tables(f, flight_matches, my_team_ids))
         else:
             tables.append(_table(f, list(f.teams.all()), flight_matches, my_team_ids))

@@ -43,10 +43,23 @@ def is_walkover(match: Match) -> bool:
     )
 
 
+def is_automatic(match: Match) -> bool:
+    """A bracket result nobody played: a walkover, or a forfeit by a team that has since
+    withdrawn. These can be undone and worked out again when an earlier result changes."""
+    if is_walkover(match):
+        return True
+    return (
+        match.is_bracket
+        and match.status == Match.Status.FINAL
+        and match.forfeited_by_id is not None
+        and match.forfeited_by.withdrawn_at is not None
+    )
+
+
 def _started(flight: Flight) -> bool:
-    """A bracket match in the flight has a real result (walkovers don't count)."""
+    """A bracket match in the flight has a real result (automatic ones don't count)."""
     scored = flight.division.event.scored_match_ids()
-    return any(m.pk in scored and not is_walkover(m) for m in _bracket(flight))
+    return any(m.pk in scored and not is_automatic(m) for m in _bracket(flight))
 
 
 def pool_play_complete(flight: Flight) -> bool:
@@ -162,6 +175,11 @@ def _forfeit_withdrawn(match: Match) -> bool:
     if not match.has_teams:
         return False
     out = [t for t in (match.team_a, match.team_b) if t.withdrawn_at is not None]
+    if len(out) == 2:  # nobody left to play it
+        match.status = Match.Status.VOID
+        match.save(update_fields=["status", "updated_at"])
+        _advance(match)
+        return True
     if len(out) != 1:
         return False
     match.games.all().delete()
@@ -193,11 +211,13 @@ def _settle(match: Match) -> None:
 
 
 def _unwind(match: Match) -> None:
-    """Undo an automatic result (walkover or void) so it can be worked out again."""
-    if match.status == Match.Status.VOID or is_walkover(match):
+    """Undo an automatic result (walkover, withdrawal forfeit or void) so it can be worked
+    out again."""
+    if match.status == Match.Status.VOID or is_automatic(match):
         match.status = Match.Status.SCHEDULED
         match.winner_id = None
-        match.save(update_fields=["status", "winner", "updated_at"])
+        match.forfeited_by_id = None
+        match.save(update_fields=["status", "winner", "forfeited_by", "updated_at"])
         _advance(match)
 
 
@@ -256,7 +276,7 @@ def before_bracket_change(match: Match, new_winner_id: int | None) -> None:
         (match.next_match, match.next_side),
         (match.loser_next_match, match.loser_next_side),
     ):
-        if later is not None and later.pk in scored and not is_walkover(later):
+        if later is not None and later.pk in scored and not is_automatic(later):
             team = getattr(later, f"team_{side}")
             name = team.name if team else "A team"
             raise ScoreRefused(f"{name} has already played the next round. Clear that score first.")

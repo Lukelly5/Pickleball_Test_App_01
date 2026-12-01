@@ -20,7 +20,7 @@
   <div class="card px-4 py-4">
     <div class="flex items-baseline justify-between gap-3">
       <h3 class="font-display text-lg font-bold text-ink">{{ team.name }}</h3>
-      <span class="font-display text-lg font-bold tabular-nums text-ink">{{ team.record }}</span>
+      {% if team.record %}<span class="font-display text-lg font-bold tabular-nums text-ink">{{ team.record }}</span>{% endif %}
     </div>
     <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{{ team.event_name }} · {{ team.flight_name }}{% if team.withdrawn %} {% include "components/status_badge.html" with value="withdrawn" label="Withdrawn" only %}{% endif %}</p>
     <p class="mt-2 text-sm font-semibold"><a href="{{ team.schedule_url }}" class="text-ink hover:text-brand">Schedule</a> · <a href="{{ team.standings_url }}" class="text-ink hover:text-brand">Standings</a></p>

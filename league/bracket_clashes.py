@@ -71,12 +71,14 @@ def possible_clashes(event: Event) -> list[str]:
 
 
 def actual_clashes(event: Event) -> list[str]:
-    """`<Player> is in two games in Round <n>. Move one.`"""
+    """`<Player> is in two games in Round <n>. Move one.` Only while one of the games is
+    still to be played, since a played game can't be moved."""
     lines = []
     for (_, round_no), by_player in _appearances(event).items():
         for player, hits in by_player.items():
-            definite = {m.pk for m, d in hits if d and m.has_teams}
-            if len(definite) >= 2:
+            definite = {m.pk: m for m, d in hits if d and m.has_teams}
+            unplayed = any(m.status == Match.Status.SCHEDULED for m in definite.values())
+            if len(definite) >= 2 and unplayed:
                 lines.append((round_no, player))
     who = _names({p for _, p in lines})
     return [
