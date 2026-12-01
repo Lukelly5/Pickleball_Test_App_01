@@ -1,3 +1,4 @@
+{% if next_up %}{% include "league/_next_up_card.html" with next_up=next_up button_label="Go to week" only %}{% endif %}
 <div class="flex flex-wrap items-center justify-between gap-3">
   {% if event.is_tournament %}<span></span>{% else %}
   <nav aria-label="Weeks" class="flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">

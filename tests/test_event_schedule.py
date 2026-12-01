@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import Organization, User
@@ -214,3 +215,68 @@ def test_forfeit_card_shows_winner(client, league):
     )
     html = client.get(url(league, query="?view=tonight")).content.decode()
     assert f"Forfeit · {match.team_a.name} wins" in html
+
+
+def _next_up_html(html):
+    if "data-next-up" not in html:
+        return ""
+    return html.split("data-next-up", 1)[1].split("</section>", 1)[0]
+
+
+def test_player_sees_next_up_card(client, league):
+    client.force_login(player_user(league))
+    html = client.get(url(league)).content.decode()
+    card = _next_up_html(html)
+    m = (
+        Match.objects.filter(week__event=league, week__number=2)
+        .filter(Q(team_a__name="Dinkers") | Q(team_b__name="Dinkers"))
+        .order_by("round_no", "court_no")
+        .first()
+    )
+    opp = m.team_b if m.team_a.name == "Dinkers" else m.team_a
+    assert f"vs {opp.name}" in card and "Tonight" in card
+    assert f"Round {m.round_no} · Court {m.court_no}" in card
+    assert "Go to week" in card
+    assert html.index("data-next-up") < html.index('aria-label="Weeks"')
+
+
+def test_next_up_on_other_weeks_and_htmx(client, league):
+    client.force_login(player_user(league))
+    html = client.get(url(league, query="?week=4"), HTTP_HX_REQUEST="true").content.decode()
+    assert "Week 2" in _next_up_html(html)
+
+
+def test_no_next_up_for_admin_without_team(client, league):
+    assert "data-next-up" not in client.get(url(league)).content.decode()
+
+
+def test_no_next_up_on_share_link(client, league):
+    token = league.ensure_share_token()
+    client.logout()
+    r = client.get(f"/s/{token}/schedule/")
+    assert r.status_code == 200
+    assert "data-next-up" not in r.content.decode()
+
+
+def test_no_next_up_when_season_done(client, league):
+    Week.objects.filter(event=league).update(date=timezone.localdate() - timedelta(days=30))
+    client.force_login(player_user(league))
+    assert "data-next-up" not in client.get(url(league)).content.decode()
+
+
+def test_next_up_scoped_to_this_league(client, league):
+    today = timezone.localdate()
+    # This league's next game becomes tomorrow; the other league plays today (earlier).
+    for week in league.weeks.all():
+        Week.objects.filter(pk=week.pk).update(date=today + timedelta(days=7 * (week.number - 2) + 1))
+    other = make_event(name="Other League", weeks=1, status=Event.Status.PUBLISHED)
+    other_flight = add_flight(other, games=(1,))
+    dinker = Team.objects.get(flight__division__event=league, name="Dinkers").players.first()
+    add_team(other_flight, "Others A", players=(dinker, add_player(other.organization, "Pal")))
+    add_team(other_flight, "Others B")
+    generate_event(other)
+    other.weeks.update(date=today)
+    client.force_login(player_user(league))
+    card = _next_up_html(client.get(url(league)).content.decode())
+    assert "Other League" not in card
+    assert "Week 2" in card and league.name in card

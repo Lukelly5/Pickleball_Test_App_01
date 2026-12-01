@@ -18,6 +18,7 @@ from ui.nav import NavLink, optional_reverse
 
 from .display import short_day
 from .models import Event, Team
+from .my_games import next_up_for
 from .score_edits import scorable_ids
 from .bracket_clashes import actual_clashes
 from .schedule_page import build_page, next_game_night, read_state, tonight_week
@@ -101,7 +102,9 @@ def _frame(request, event, active: str, token: str | None) -> dict:
 def render_schedule(request, event, *, token: str | None = None):
     today = timezone.localdate()
     state = read_state(event, request.GET, today)
-    page = build_page(event, state, today, _my_team_ids(request, event, token), show_editor=token is None)
+    my_team_ids = _my_team_ids(request, event, token)
+    page = build_page(event, state, today, my_team_ids, show_editor=token is None)
+    next_up = next_up_for(list(Team.objects.filter(pk__in=my_team_ids)), today) if my_team_ids else None
     scorable = frozenset()
     if token is None:
         match_ids = [c.match_id for r in page.rounds for c in r.cards]
@@ -113,6 +116,7 @@ def render_schedule(request, event, *, token: str | None = None):
     context = {
         **frame,
         "page": page,
+        "next_up": next_up,
         "clashes": actual_clashes(event) if frame["is_admin"] and event.is_tournament else [],
         "scorable": scorable,
         "swap_body": True,
