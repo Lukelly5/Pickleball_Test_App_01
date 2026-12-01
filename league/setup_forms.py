@@ -340,7 +340,8 @@ class TournamentGamesForm(forms.Form):
         min_value=1, max_value=16, required=False, label="Teams advancing per pool"
     )
 
-    def __init__(self, flight: Flight, weeks: int = 1, data=None):
+    def __init__(self, flight: Flight, _weeks: int = 1, data=None):
+        # `_weeks` matches FlightGamesForm's signature; a tournament is always one week.
         self.flight = flight
         self.weeks = 1
         event = flight.event
