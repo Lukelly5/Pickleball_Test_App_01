@@ -53,3 +53,26 @@ def test_sqlite_takes_the_write_lock_up_front():
     options = settings.DATABASES["default"]["OPTIONS"]
     assert options["transaction_mode"] == "IMMEDIATE"
     assert options["timeout"] >= 20
+
+
+ADMIN_PROBE = (
+    "import django; django.setup(); from django.urls import resolve, Resolver404\n"
+    "try:\n    resolve('/admin/'); print('mounted')\nexcept Resolver404:\n    print('hidden')"
+)
+
+
+def _resolve_admin(**env):
+    full = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "RENDER_"))}
+    full.update(DJANGO_SETTINGS_MODULE="config.settings", **env)
+    r = subprocess.run([sys.executable, "-c", ADMIN_PROBE], cwd=ROOT, env=full, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def test_django_admin_site_hidden_in_production():
+    # The demo admin login is public, so /admin/ must not be reachable on the deploy.
+    assert _resolve_admin(DJANGO_DEBUG="0", DJANGO_SECRET_KEY="x" * 50) == "hidden"
+
+
+def test_django_admin_site_mounted_in_development():
+    assert _resolve_admin(DJANGO_DEBUG="1") == "mounted"

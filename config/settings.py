@@ -41,6 +41,9 @@ if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
     CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
 
+# Django's /admin/ site: off in production, where the demo admin login is published.
+ADMIN_SITE_ENABLED = DEBUG
+
 if not DEBUG:
     # Render terminates HTTPS at its proxy. HSTS stays off for a throwaway subdomain.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

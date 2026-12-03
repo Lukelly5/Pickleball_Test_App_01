@@ -143,5 +143,6 @@ What to expect:
 
 - **Data resets.** The SQLite database lives on Render's ephemeral disk, so every deploy and restart returns to the freshly seeded demo. Sign-ups last until then.
 - **The demo logins always work:** `admin@example.com` and `player@example.com`, password `pickleball`.
+- **No Django admin site.** `/admin/` is only mounted when DEBUG is on, because the demo admin login (a superuser) is public.
 - **The app sleeps** after about 15 minutes idle; the first visit after that takes about 30 seconds.
 - **No real email.** Password-reset and invite emails print to the Render logs. Admins can use Copy reset link and Copy invite link on Players instead.
