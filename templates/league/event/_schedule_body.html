@@ -14,12 +14,12 @@
 <ul class="mt-4 grid gap-1 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3" aria-label="Clashes">{% for clash in clashes %}<li role="alert" class="text-sm font-semibold text-warn">{{ clash }}</li>{% endfor %}</ul>
 {% endif %}
 {% if week_day %}<p class="mt-4 text-sm font-semibold text-muted-foreground">{{ week_day }}</p>{% endif %}
-{% if page.heading %}<h2 class="mt-2 text-lg font-extrabold text-ink">{{ page.heading }}</h2>{% endif %}
+{% if page.heading %}<h2 class="mt-2 font-display text-lg font-extrabold text-ink">{{ page.heading }}</h2>{% endif %}
 
 {% if page.rounds %}
   {% for round in page.rounds %}
   <section class="mt-5" aria-label="Round {{ round.number }}">
-    <h3 class="mb-2 text-sm font-extrabold text-ink">Round {{ round.number }}</h3>
+    <h3 class="mb-2 font-display text-base font-extrabold text-ink">Round {{ round.number }}</h3>
     <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
       {% for card in round.cards %}{% include "league/event/_card.html" %}{% endfor %}
     </div>

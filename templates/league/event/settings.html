@@ -1,9 +1,8 @@
 {% extends base_template %}
 {% block title %}Settings · {{ event.name }}{% endblock %}
-{% block page_header %}{% endblock %}
-{% block main_class %}mx-auto w-full max-w-[1200px] px-4 pb-16{% endblock %}
+{% block page_header %}{% include "league/event/_header.html" %}{% endblock %}
+{% block main_class %}mx-auto w-full max-w-[1200px] px-4 pt-5 pb-16 md:px-6 md:pt-6{% endblock %}
 {% block content %}
-{% include "league/event/_header.html" %}
 <div class="grid max-w-[640px] gap-5">
   {% if confirm == "reset" %}
   <div role="alert" class="grid gap-3 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn">

@@ -12,6 +12,9 @@
       src: url("{% static 'fonts/montserrat-latin-700-normal.woff2' %}") format("woff2"); }
     @font-face { font-family: "Montserrat"; font-style: normal; font-weight: 800; font-display: swap;
       src: url("{% static 'fonts/montserrat-latin-800-normal.woff2' %}") format("woff2"); }
+    @font-face { font-family: "Montserrat"; font-style: italic; font-weight: 800; font-display: swap;
+      src: url("{% static 'fonts/montserrat-latin-800-italic.woff2' %}") format("woff2"); }
+    :root { --court-lines: url("{% static 'brand/court-lines.svg' %}"); }
   </style>
   {% tailwind_css %}
   <script src="{% static 'vendor/htmx-2.0.11.min.js' %}" defer></script>

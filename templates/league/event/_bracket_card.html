@@ -1,8 +1,8 @@
 {% comment %}One bracket match. Needs card; positioned by the caller.{% endcomment %}
 <article data-card="{{ card.match_id }}" class="card grid h-full gap-1 p-2">
-  <div class="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+  <div class="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
     <span>{{ card.header }}</span>
-    {% if card.chip %}<span data-chip class="rounded-full px-2 normal-case tracking-normal {% if card.chip == 'Up next' %}bg-accent text-brand{% else %}bg-muted text-muted-foreground{% endif %}">{{ card.chip }}</span>{% endif %}
+    {% if card.chip %}<span data-chip class="rounded-full px-2 {% if card.chip == 'Up next' %}bg-accent text-brand{% else %}bg-muted text-muted-foreground{% endif %}">{{ card.chip }}</span>{% endif %}
   </div>
   {% for row in card.rows %}
   <div class="flex items-center gap-2 rounded-md px-1 py-1 text-sm{% if row.mine %} bg-accent{% endif %}{% if row.winner %} font-bold{% endif %}"{% if row.winner %} data-winner{% endif %}>

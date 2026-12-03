@@ -161,7 +161,7 @@ def no_game_today(league):
 
 def test_round_headings(client, league):
     html = client.get(url(league)).content.decode()
-    assert '<h3 class="mb-2 text-sm font-extrabold text-ink">Round 1</h3>' in html
+    assert '<h3 class="mb-2 font-display text-base font-extrabold text-ink">Round 1</h3>' in html
 
 
 def test_pills_carry_filters(client, league):
@@ -235,7 +235,7 @@ def test_player_sees_next_up_card(client, league):
     )
     opp = m.team_b if m.team_a.name == "Dinkers" else m.team_a
     assert f"vs {opp.name}" in card and "Tonight" in card
-    assert f"Round {m.round_no} · Court {m.court_no}" in card
+    assert f"Round {m.round_no}" in card and f'Court </span><b>{m.court_no}</b>' in card
     assert "Go to week" in card
     assert html.index("data-next-up") < html.index('aria-label="Weeks"')
 

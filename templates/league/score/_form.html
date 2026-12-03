@@ -1,10 +1,12 @@
 <div class="card grid gap-4 p-4 md:p-5 max-md:flex max-md:min-h-full max-md:flex-col max-md:rounded-none max-md:border-0 max-md:overflow-visible">
-  <div class="flex items-center justify-between gap-3">
-    {% if live %}<button type="button" hx-on:click="document.getElementById('score-sheet').close()" class="text-sm font-semibold text-brand">Cancel</button>{% else %}<a href="{{ week_url }}" class="text-sm font-semibold text-brand">Cancel</a>{% endif %}
-    <p class="text-sm font-semibold text-muted-foreground">{% if not match.week.event.is_tournament %}Wk {{ match.week.number }} · {% endif %}R{{ match.round_no }} · Court {{ match.court_no }}</p>
+  <div class="court-band -mx-4 -mt-4 px-4 pt-3 pb-4 md:-mx-5 md:-mt-5 md:rounded-t-[14px] md:px-5">
+    <div class="flex items-center justify-between gap-3">
+      {% if live %}<button type="button" hx-on:click="document.getElementById('score-sheet').close()" class="text-sm font-semibold text-white">Cancel</button>{% else %}<a href="{{ week_url }}" class="text-sm font-semibold text-white">Cancel</a>{% endif %}
+      <p class="text-sm font-semibold text-white/80">{% if not match.week.event.is_tournament %}Wk {{ match.week.number }} · {% endif %}R{{ match.round_no }} · Court {{ match.court_no }}</p>
+    </div>
+    <p class="court-band-title mt-3 text-2xl">{% if scored %}Edit score{% else %}Enter score{% endif %}</p>
+    <p class="mt-1 text-sm font-semibold text-white/85">{{ format_label }}</p>
   </div>
-  <p class="text-base font-extrabold text-ink">{% if scored %}Edit score{% else %}Enter score{% endif %}</p>
-  <p class="text-sm font-semibold text-ink">{{ format_label }}</p>
   {% if confirm == "clear" %}
   <div role="alert" class="grid gap-3 rounded-[10px] border border-warn/30 bg-warn-bg px-4 py-3 text-sm text-warn">
     <p>Clear the score for {{ match.team_a.name }} vs {{ match.team_b.name }}? The match goes back to unscored.</p>
@@ -18,19 +20,19 @@
     <div id="score-body" class="grid gap-4 max-md:flex max-md:flex-1 max-md:flex-col">
     <div class="grid grid-cols-[auto_1fr_1fr] items-center gap-x-3 gap-y-2">
       <span></span>
-      <span class="truncate text-sm font-semibold text-ink">{{ match.team_a.name }}</span>
-      <span class="truncate text-sm font-semibold text-ink">{{ match.team_b.name }}</span>
+      <span class="truncate font-display text-sm font-bold text-ink">{{ match.team_a.name }}</span>
+      <span class="truncate font-display text-sm font-bold text-ink">{{ match.team_b.name }}</span>
       {% for row in rows %}
       <span class="text-sm font-semibold text-muted-foreground">Game {{ row.n }}</span>
       <span class="flex items-center gap-1">
-        <span class="h-11 w-[54px] rounded-[10px] border {% if row.winner == 'a' %}border-progress bg-progress{% else %}border-border bg-card{% endif %}">
-          <input id="score-g{{ row.n }}a" name="g{{ row.n }}a" value="{{ row.a }}" inputmode="numeric" pattern="[0-9]*" autocomplete="off"{% if live %} hx-post="{% url 'match_score_check' event.pk match.pk %}" hx-trigger="change" hx-target="#score-body" hx-select="#score-body" hx-swap="outerHTML" hx-include="#score-form" hx-sync="closest form:queue last"{% endif %}{% if preserve %} hx-preserve{% endif %} aria-label="Game {{ row.n }}, {{ match.team_a.name }}" class="h-full w-full rounded-[10px] bg-transparent text-center text-xl font-extrabold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-ring">
+        <span class="h-[52px] w-[60px] rounded-[10px] border {% if row.winner == 'a' %}border-progress bg-progress{% else %}border-border bg-card{% endif %}">
+          <input id="score-g{{ row.n }}a" name="g{{ row.n }}a" value="{{ row.a }}" inputmode="numeric" pattern="[0-9]*" autocomplete="off"{% if live %} hx-post="{% url 'match_score_check' event.pk match.pk %}" hx-trigger="change" hx-target="#score-body" hx-select="#score-body" hx-swap="outerHTML" hx-include="#score-form" hx-sync="closest form:queue last"{% endif %}{% if preserve %} hx-preserve{% endif %} aria-label="Game {{ row.n }}, {{ match.team_a.name }}" class="h-full w-full rounded-[10px] bg-transparent text-center font-display text-2xl font-extrabold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-ring">
         </span>
         {% if row.winner == "a" %}<span aria-hidden="true" class="text-sm font-bold text-ink">✓</span>{% endif %}
       </span>
       <span class="flex items-center gap-1">
-        <span class="h-11 w-[54px] rounded-[10px] border {% if row.winner == 'b' %}border-progress bg-progress{% else %}border-border bg-card{% endif %}">
-          <input id="score-g{{ row.n }}b" name="g{{ row.n }}b" value="{{ row.b }}" inputmode="numeric" pattern="[0-9]*" autocomplete="off"{% if live %} hx-post="{% url 'match_score_check' event.pk match.pk %}" hx-trigger="change" hx-target="#score-body" hx-select="#score-body" hx-swap="outerHTML" hx-include="#score-form" hx-sync="closest form:queue last"{% endif %}{% if preserve %} hx-preserve{% endif %} aria-label="Game {{ row.n }}, {{ match.team_b.name }}" class="h-full w-full rounded-[10px] bg-transparent text-center text-xl font-extrabold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-ring">
+        <span class="h-[52px] w-[60px] rounded-[10px] border {% if row.winner == 'b' %}border-progress bg-progress{% else %}border-border bg-card{% endif %}">
+          <input id="score-g{{ row.n }}b" name="g{{ row.n }}b" value="{{ row.b }}" inputmode="numeric" pattern="[0-9]*" autocomplete="off"{% if live %} hx-post="{% url 'match_score_check' event.pk match.pk %}" hx-trigger="change" hx-target="#score-body" hx-select="#score-body" hx-swap="outerHTML" hx-include="#score-form" hx-sync="closest form:queue last"{% endif %}{% if preserve %} hx-preserve{% endif %} aria-label="Game {{ row.n }}, {{ match.team_b.name }}" class="h-full w-full rounded-[10px] bg-transparent text-center font-display text-2xl font-extrabold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-ring">
         </span>
         {% if row.winner == "b" %}<span aria-hidden="true" class="text-sm font-bold text-ink">✓</span>{% endif %}
       </span>

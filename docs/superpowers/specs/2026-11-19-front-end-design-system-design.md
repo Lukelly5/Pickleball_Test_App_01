@@ -207,3 +207,14 @@ Each slice gets its own plan, in the PRD's order:
 - Tailwind source file layout and the dev and build commands (`tailwind runserver` vs `tailwind build`).
 - Spacing scale details, icon picks per empty state, and skeleton shapes.
 - Template tests (render each base and component with the Django test client) and a screenshot check at 390px and 1280px widths for each page slice.
+
+## 11. Court Lines restyle (2026-12-03)
+
+The app worked but read as bland: every surface was the same white card, and Coral and Teal only appeared as thin bars and small chips. The owner picked the "Court Lines" direction (over "Scoreboard" and "Color-blocked"). The brand tokens in §6.1 and the contrast rule are unchanged.
+
+- **Court band.** Every logged-in page opens with a full-width Cobalt band (`.court-band`) with a top-down pickleball court drawn in thin white lines (`static/brand/court-lines.svg`, true 44×20 ft proportions with the kitchen lines). Page titles sit on it in white Montserrat 800 italic (a new self-hosted face). On event pages the Schedule · Standings · Teams · Settings tabs sit on the band's bottom edge, with a Teal underline on the active tab. This is the one bold element; the rest of the page stays quiet.
+- **Echoes of the court, not new decoration.** Match cards lead with "Court N" and use a dashed "net" line between the two teams. Next Up shows a small court tile with the court number. The score sheet's header is a short court band. Login, sign-up, invite and password pages put the white card on a full Cobalt court.
+- **Labels are sentence case.** This replaces §6.2's small uppercase, letter-spaced labels everywhere (match meta, table headers, stacked-table labels).
+- **Numbers.** Game score chips, standings rank and score inputs use Montserrat 800. The first-place standings row gets a Teal left edge once scores exist.
+- **One motion.** When a saved score swaps a match card back in, the winning chips pulse Teal once (`data-just-saved`). It's off under `prefers-reduced-motion`.
+- `--court-lines` is set in `base.html` through `{% static %}`, so the image URL works with WhiteNoise's hashed file names.

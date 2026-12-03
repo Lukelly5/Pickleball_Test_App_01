@@ -12,10 +12,10 @@
 </div>
 {% for table in tables %}
 <section class="card mt-4 overflow-hidden" aria-label="{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %}">
-  <h2 class="px-4 pt-4 text-lg font-extrabold text-ink">{% if table.after_week %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %}{% if not event.is_tournament %} — after Week {{ table.after_week }}{% endif %}{% else %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %} <span class="text-sm font-semibold text-muted-foreground">No scores yet</span>{% endif %}</h2>
+  <h2 class="px-4 pt-4 font-display text-lg font-extrabold text-ink">{% if table.after_week %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %}{% if not event.is_tournament %} — after Week {{ table.after_week }}{% endif %}{% else %}{{ table.flight_name }}{% if table.pool %} · Pool {{ table.pool }}{% endif %} <span class="text-sm font-semibold text-muted-foreground">No scores yet</span>{% endif %}</h2>
   <table class="mt-2 w-full text-sm">
     <thead>
-      <tr class="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <tr class="text-left text-xs font-semibold text-muted-foreground">
         <th scope="col" class="px-4 py-2">#</th>
         <th scope="col" class="py-2">Team</th>
         <th scope="col" class="px-2 py-2 text-right">GP</th>
@@ -29,8 +29,8 @@
     </thead>
     <tbody>
       {% for row in table.rows %}
-      <tr class="border-t border-border tabular-nums {% if row.withdrawn %}text-muted-foreground{% else %}text-ink{% endif %}">
-        <td class="px-4 py-2">{{ row.rank }}</td>
+      <tr class="border-t border-border tabular-nums {% if table.after_week and row.rank == 1 and not row.withdrawn %}shadow-[inset_3px_0_0_var(--color-progress)] {% endif %}{% if row.withdrawn %}text-muted-foreground{% else %}text-ink{% endif %}">
+        <td class="px-4 py-2.5 font-display font-extrabold">{{ row.rank }}</td>
         <td class="py-2 font-semibold">
           <span class="inline-flex flex-wrap items-center gap-2">{{ row.name }}
             {% if row.mine %}<span data-you class="rounded-full bg-accent px-2 text-[11px] font-semibold text-brand">You</span>{% endif %}

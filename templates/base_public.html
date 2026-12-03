@@ -1,17 +1,19 @@
 {% extends "base.html" %}
 {% load static %}
 {% comment %}
-Public frame (spec §6.4): auth pages, error pages, and later the share link. Logo only, no app nav.
-Blocks: public_header (defaults to the monogram), content.
+Public frame (spec §6.4): auth pages, error pages, and the share link. Logo only, no app nav.
+Blocks: public_header (defaults to the monogram), page_header (the share link's court band), content.
+Auth pages set body_class to "auth-court" (spec §11): the page becomes the court, the monogram sits on a white tile.
 {% endcomment %}
 {% block body %}
 <header class="flex justify-center px-4 pt-10 pb-6">
   {% block public_header %}
-  <a href="/" aria-label="Stryde home">
-    <img src="{% static 'brand/stryde-monogram.svg' %}" alt="Stryde" class="h-12 w-auto">
+  <a href="/" aria-label="Stryde home" class="rounded-2xl bg-card p-2.5 shadow-[var(--shadow-card)]">
+    <img src="{% static 'brand/stryde-monogram.svg' %}" alt="Stryde" class="h-10 w-auto">
   </a>
   {% endblock %}
 </header>
+{% block page_header %}{% endblock %}
 <main class="{% block main_class %}mx-auto w-full max-w-md px-4 pb-16{% endblock %}">
   {% block content %}{% endblock %}
 </main>

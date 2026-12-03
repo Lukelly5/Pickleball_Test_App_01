@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 460 220" fill="none" preserveAspectRatio="xMidYMid meet" stroke="#fff" stroke-opacity=".26" stroke-width="2.5">
+<!-- Pickleball court, top-down, 44 x 20 ft at 10 units/ft. Decorative: drawn behind the court band. -->
+<rect vector-effect="non-scaling-stroke" x="0" y="0" width="440" height="200"/>
+<path vector-effect="non-scaling-stroke" d="M150 0V200M290 0V200M0 100H150M290 100H440"/>
+<path vector-effect="non-scaling-stroke" d="M220 -8V208" stroke-opacity=".5" stroke-width="3" stroke-dasharray="6 5"/>
+</svg>

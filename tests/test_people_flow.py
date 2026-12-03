@@ -114,7 +114,7 @@ def test_walkthrough_my_games(demo):
     page = text(player.get("/me/"))
     assert "Next up" in page
     assert nxt.week.event.name in page and f"Week {nxt.week.number}" in page and "Tonight" in page
-    assert f"Round {nxt.round_no} · Court {nxt.court_no}" in page
+    assert f"Round {nxt.round_no}" in page and f"Court </span><b>{nxt.court_no}</b>" in page
     assert f"vs {opponent.name}" in page
     assert "Schedule" in page and "Standings" in page
     expected = sorted("1–0" if t == winner else "0–1" if t == loser else "0–0" for t in my_teams)

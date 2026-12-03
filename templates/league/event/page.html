@@ -1,9 +1,8 @@
 {% extends base_template %}
 {% block title %}{{ event.name }}{% endblock %}
-{% block page_header %}{% endblock %}
-{% block main_class %}mx-auto w-full max-w-[1200px] px-4 pb-16{% endblock %}
+{% block page_header %}{% include "league/event/_header.html" %}{% endblock %}
+{% block main_class %}mx-auto w-full max-w-[1200px] px-4 pt-5 pb-16 md:px-6 md:pt-6{% endblock %}
 {% block content %}
-{% include "league/event/_header.html" %}
 <div id="event-body">{% include "league/event/_schedule_body.html" %}</div>
 {% if not share %}
 <dialog id="score-sheet" hx-on:score-saved="this.close()" class="m-auto w-[560px] max-w-full overflow-y-auto rounded-[14px] border-0 bg-card p-0 text-foreground backdrop:bg-ink/50 max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"></dialog>

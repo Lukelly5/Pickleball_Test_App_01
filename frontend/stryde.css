@@ -16,6 +16,9 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Montserrat", "Inter", ui-sans-serif, sans-serif;
   --shadow-card: 0 1px 3px rgb(11 26 74 / .08);
+  /* Court Lines (spec §11): the court band and the pieces that echo it. */
+  --color-court: #0B3DCC;
+  --color-net: #C9D3E8;
 }
 
 /* Basecoat's variables mapped onto Stryde. Coral (primary) carries Indigo text: contrast rule. */
@@ -76,8 +79,6 @@
     text-align: left;
     font-size: var(--text-xs);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--muted-foreground);
     background: var(--muted);
   }
@@ -111,10 +112,149 @@
       content: attr(data-label);
       font-size: var(--text-xs);
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
       color: var(--muted-foreground);
     }
+  }
+
+  /* Court band (spec §11): full-width Cobalt header with the court drawn in white lines.
+     --court-lines is set in base.html so the URL goes through {% static %}. */
+  .court-band {
+    --ring: #ffffff;
+    color: #ffffff;
+    background-color: var(--color-court);
+    background-image: var(--court-lines);
+    background-repeat: no-repeat;
+    background-position: right -3rem center;
+    background-size: auto 160%;
+  }
+  @media (width >= 48rem) {
+    .court-band {
+      background-position: right max(1.5rem, calc(50% - 560px)) center;
+      background-size: auto 84%;
+    }
+  }
+  /* Outline buttons on the band: white line, white text (white on Cobalt is about 8:1). */
+  .court-band .btn[data-variant="outline"] {
+    color: #ffffff;
+    background: transparent;
+    border-color: rgb(255 255 255 / .7);
+  }
+  .court-band .btn[data-variant="outline"]:hover {
+    background: rgb(255 255 255 / .12);
+  }
+  .court-band-inner {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1200px;
+    padding: 1.5rem 1rem;
+  }
+  .court-band-inner:has(> .court-band-tabs) {
+    padding-bottom: 0;
+  }
+  @media (width >= 48rem) {
+    .court-band-inner {
+      padding: 2rem 1.5rem 1.75rem;
+    }
+  }
+  .court-band-title {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 1.625rem;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  @media (width >= 48rem) {
+    .court-band-title {
+      font-size: 2.125rem;
+    }
+  }
+  .court-band-tabs {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+    overflow-x: auto;
+  }
+  .court-band-tabs a {
+    padding-block: 0.625rem 0.5rem;
+    border-bottom: 3px solid transparent;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    color: rgb(255 255 255 / .78);
+  }
+  .court-band-tabs a:hover {
+    color: #ffffff;
+  }
+  .court-band-tabs a[aria-current="page"] {
+    color: #ffffff;
+    border-bottom-color: var(--color-progress);
+  }
+  .court-band a:focus-visible,
+  .court-band button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* The net: dashed line between the two sides of a match card. */
+  .net {
+    border-top: 1.5px dashed var(--color-net);
+  }
+
+  /* Game score chip. The winning game is a Teal fill with Ink text (contrast rule). */
+  .score-chip {
+    min-width: 2rem;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 8px;
+    text-align: center;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--muted);
+    color: var(--muted-foreground);
+  }
+  .score-chip[data-won] {
+    background: var(--color-progress);
+    color: var(--color-ink);
+  }
+  /* One moment of motion: the winning chips pulse once when a saved score swaps the card in. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-just-saved] .score-chip[data-won] {
+      animation: chip-flash 700ms ease-out 1;
+    }
+  }
+  @keyframes chip-flash {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(20 226 184 / .7); }
+    35% { transform: scale(1.12); }
+    100% { transform: scale(1); box-shadow: 0 0 0 10px rgb(20 226 184 / 0); }
+  }
+
+  /* Court tile: a small court with its number, used on Next Up. */
+  .court-tile {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 5.5rem;
+    height: 3.5rem;
+    border-radius: 8px;
+    color: #ffffff;
+    background-color: var(--color-court);
+    background-image: var(--court-lines);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% 100%;
+  }
+  .court-tile b {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 800;
+    font-size: 1.75rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 6px var(--color-court), 0 0 2px var(--color-court);
   }
 
   /* Toasts: bottom of the screen on phones, top-right from md up. */
@@ -125,4 +265,14 @@
       flex-direction: column;
     }
   }
+}
+
+/* Auth pages: the whole page is the court. Unlayered so it wins over the body's bg-background utility. */
+.auth-court {
+  background-color: var(--color-court);
+  background-image: var(--court-lines);
+  background-repeat: no-repeat;
+  background-position: center 30%;
+  background-size: max(140vw, 900px) auto;
+  background-attachment: fixed;
 }
