@@ -4,7 +4,7 @@
 
 ```powershell
 python -m venv .venv
-.venv/Scripts/python -m pip install "django>=6.1,<6.2" "django-tailwind-cli==4.8.3" "pytest-django>=4.14"
+.venv/Scripts/python -m pip install -r requirements.txt "pytest-django>=4.14"
 ```
 
 ## Common commands
@@ -73,6 +73,9 @@ Publishing opens the event page at `/events/<id>/schedule/`, with Schedule, Stan
 - Invites go out only when you press Send invite; publishing never sends mail.
 - Admins (`/admins/`) adds an admin by email (an existing login is promoted, otherwise an invite is made) and removes admins. The last admin cannot be removed.
 - Set `EMAIL_BACKEND` and `DEFAULT_FROM_EMAIL` to send real mail (see Environment variables).
+- Anyone can sign up at `/signup/` (linked from the login page). "I run a league" starts a new club, with the signer as its admin and its own copy of the demo league and tournament. "I'm a player" joins the shared demo club.
+- Each club has a join link (`/join/<code>/`), shown with a Copy button at the top of Players. Players who sign up through it join that club; if the club already has a player with their email, the new login is linked to that player.
+- Sign-up never grants access to Django's `/admin/` site.
 
 ## Enter scores
 
@@ -119,10 +122,26 @@ The front end uses Tailwind (through `django-tailwind-cli`) with the Stryde them
 
 ## Environment variables
 
-- `DJANGO_SECRET_KEY` - the secret key.
+- `DJANGO_SECRET_KEY` - the secret key. Required when DEBUG is off: the app refuses to start without it.
 - `DJANGO_DEBUG` - `1` (the default) turns DEBUG on; anything else turns it off.
 - `DJANGO_ALLOWED_HOSTS` - comma-separated allowed hosts (default `localhost,127.0.0.1`).
+- `RENDER_EXTERNAL_HOSTNAME` - set by Render; added to the allowed hosts and trusted CSRF origins.
 - `EMAIL_BACKEND` - Django email backend (default prints emails to the console).
 - `DEFAULT_FROM_EMAIL` - the From address on invite emails (default `Stryde <no-reply@stryde.local>`).
 
-The development defaults (an insecure secret key and DEBUG on) must be overridden before any real deployment.
+With DEBUG off, the app also turns on HTTPS-only cookies and the HTTPS redirect, and serves the collected static files through WhiteNoise.
+
+## Deploy to Render
+
+The repo is ready for Render's free tier (`render.yaml`, `build.sh`).
+
+1. Push the repo to GitHub.
+2. In Render, choose New > Blueprint and pick the repo. Render reads `render.yaml`: one free Python web service, `DJANGO_DEBUG=0` and a generated `DJANGO_SECRET_KEY`.
+3. Every push redeploys. `build.sh` installs the requirements, builds the CSS, collects static files, migrates and runs `seed_demo --force --tonight`.
+
+What to expect:
+
+- **Data resets.** The SQLite database lives on Render's ephemeral disk, so every deploy and restart returns to the freshly seeded demo. Sign-ups last until then.
+- **The demo logins always work:** `admin@example.com` and `player@example.com`, password `pickleball`.
+- **The app sleeps** after about 15 minutes idle; the first visit after that takes about 30 seconds.
+- **No real email.** Password-reset and invite emails print to the Render logs. Admins can use Copy reset link and Copy invite link on Players instead.

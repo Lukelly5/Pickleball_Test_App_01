@@ -1,0 +1,15 @@
+# Render Blueprint: New > Blueprint, pick this repo. Free tier; the disk resets on every deploy and restart.
+services:
+  - type: web
+    name: stryde
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi --workers 2
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
