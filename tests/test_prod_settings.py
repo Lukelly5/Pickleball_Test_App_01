@@ -43,3 +43,13 @@ def test_dev_defaults_still_work():
     r = _run(DJANGO_DEBUG="1")
     assert r.returncode == 0, r.stderr
     assert r.stdout.split() == ["True", "False", "False", "False", "False", "[]", "False"]
+
+
+def test_sqlite_takes_the_write_lock_up_front():
+    """Two workers signing people up at once must wait for each other, not fail with
+    "database is locked": IMMEDIATE transactions take the write lock at BEGIN."""
+    from django.conf import settings
+
+    options = settings.DATABASES["default"]["OPTIONS"]
+    assert options["transaction_mode"] == "IMMEDIATE"
+    assert options["timeout"] >= 20
