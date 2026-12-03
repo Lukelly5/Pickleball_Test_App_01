@@ -450,3 +450,4 @@ class GamesForm:
                     grid.append(n if 0 <= n <= 20 else 1)
                 result[f.flight.pk] = ("custom", grid)
         return result
+
