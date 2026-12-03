@@ -13,3 +13,6 @@ design_ideas/
 # Built by `manage.py tailwind build`
 static/css/stryde.css
 .django_tailwind_cli/
+
+# Built by `manage.py collectstatic`
+staticfiles/
