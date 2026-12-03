@@ -6,6 +6,11 @@
 <a href="{% url 'player_create' %}" hx-get="{% url 'player_create' %}" hx-target="#player-dialog" hx-select="unset" hx-swap="innerHTML" hx-on::after-request="if (event.detail.successful) document.getElementById('player-dialog').showModal()" class="btn">Add player</a>
 {% endblock %}
 {% block content %}
+<section class="card mb-4 grid gap-2 p-4" aria-labelledby="join-link-heading">
+  <h2 id="join-link-heading" class="text-sm font-semibold text-ink">Club join link</h2>
+  <p class="text-sm text-muted-foreground">Players who sign up with this link join your club.</p>
+  {% include "components/copy_field.html" with id="join-link" value=join_url label="Club join link" only %}
+</section>
 <form method="get" action="{% url 'player_list' %}" role="search" class="mb-4 max-w-md" hx-get="{% url 'player_list' %}" hx-trigger="input changed delay:250ms, search" hx-target="#player-rows" hx-push-url="true" hx-swap="innerHTML">
   <label class="grid gap-1 text-sm font-semibold text-ink">Search
     <input type="search" name="q" value="{{ q }}" placeholder="Name or email" autocomplete="off" class="input w-full">

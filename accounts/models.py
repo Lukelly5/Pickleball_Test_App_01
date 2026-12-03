@@ -1,9 +1,17 @@
+import secrets
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
 
+def new_join_code() -> str:
+    return secrets.token_urlsafe(16)
+
+
 class Organization(models.Model):
     name = models.CharField(max_length=200, unique=True)
+    # Players who sign up through /join/<join_code>/ join this club.
+    join_code = models.CharField(max_length=32, unique=True, default=new_join_code, editable=False)
 
     def __str__(self):
         return self.name

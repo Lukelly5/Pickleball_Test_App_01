@@ -71,7 +71,12 @@ def _rows(org, q: str) -> list[Player]:
 @org_required
 def player_list(request):
     q = request.GET.get("q", "").strip()
-    context = {"players": _rows(request.user.organization, q), "q": q}
+    org = request.user.organization
+    context = {
+        "players": _rows(org, q),
+        "q": q,
+        "join_url": request.build_absolute_uri(f"/join/{org.join_code}/"),
+    }
     return _respond(request, "accounts/players/list.html", "accounts/players/_rows.html", context)
 
 
