@@ -9,7 +9,9 @@ from league.models import Invite
 
 from .forms import EmailLoginForm
 from .invites import InviteError, accept_invite, check_invite
-from .models import User
+from .models import Organization, User
+from .signup import SignupError, signup_admin, signup_player
+from .signup_forms import SignupForm
 from .roles import role_of
 
 
@@ -73,3 +75,39 @@ def invite_accept(request, token):
         return redirect("home")
     context["form"] = form
     return render(request, "accounts/invite_accept.html", context)
+
+
+def signup(request):
+    """Sign up as an admin (your own club, with demo events) or a player (the demo club)."""
+    return _signup(request, club=None)
+
+
+def join(request, code):
+    """Sign up as a player in the club whose join link this is."""
+    club = get_object_or_404(Organization, join_code=code)
+    return _signup(request, club=club)
+
+
+def _signup(request, club):
+    if request.user.is_authenticated:
+        return redirect("home")
+    form = SignupForm(request.POST or None, club=club)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            if form.role_value == "admin":
+                user = signup_admin(data["club_name"], data["email"], data["password"])
+            else:
+                user = signup_player(form.target_club, data["name"], data["email"], data["password"])
+        except SignupError as error:
+            form.add_error(None, str(error))
+        else:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(request, "Welcome to Stryde.")
+            return redirect("home")
+    context = {
+        "form": form,
+        "club": club,
+        "existing_account": form.is_bound and form.has_error("email", "existing_account"),
+    }
+    return render(request, "registration/signup.html", context)

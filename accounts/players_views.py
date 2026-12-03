@@ -75,7 +75,7 @@ def player_list(request):
     context = {
         "players": _rows(org, q),
         "q": q,
-        "join_url": request.build_absolute_uri(f"/join/{org.join_code}/"),
+        "join_url": request.build_absolute_uri(reverse("join", args=[org.join_code])),
     }
     return _respond(request, "accounts/players/list.html", "accounts/players/_rows.html", context)
 
