@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.forms import SetPasswordForm
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 
@@ -10,7 +11,7 @@ from league.models import Invite
 from .forms import EmailLoginForm
 from .invites import InviteError, accept_invite, check_invite
 from .models import Organization, User
-from .signup import SignupError, signup_admin, signup_player
+from .signup import EXISTING_ACCOUNT, SignupError, signup_admin, signup_player
 from .signup_forms import SignupForm
 from .roles import role_of
 
@@ -100,7 +101,11 @@ def _signup(request, club):
             else:
                 user = signup_player(form.target_club, data["name"], data["email"], data["password"])
         except SignupError as error:
-            form.add_error(None, str(error))
+            # A lost race for the email reads like the form check: on the email, with a Log in link.
+            if str(error) == EXISTING_ACCOUNT:
+                form.add_error("email", ValidationError(EXISTING_ACCOUNT, code="existing_account"))
+            else:
+                form.add_error(None, str(error))
         else:
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, "Welcome to Stryde.")

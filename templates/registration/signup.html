@@ -25,6 +25,7 @@
         <label class="flex items-center gap-2 text-sm font-semibold text-ink">{{ choice.tag }} {{ choice.choice_label }}</label>
         {% endfor %}
       </div>
+      <p data-for="player" class="text-xs text-muted-foreground">"I'm a player" joins the demo club. Got a join link from your league? Use that instead.</p>
       {% for error in form.role.errors %}<p class="text-sm text-danger">{{ error }}</p>{% endfor %}
     </fieldset>
     <div data-for="admin">{% include "components/form_field.html" with field=form.club_name only %}</div>

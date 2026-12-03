@@ -154,3 +154,26 @@ def test_logged_in_user_skips_signup(client):
     assert client.get("/signup/").status_code == 302
     org = Organization.objects.create(name="A")
     assert client.get(f"/join/{org.join_code}/").status_code == 302
+
+
+def test_admin_signup_rolls_back_half_built_demo_events(monkeypatch):
+    # Fail partway through seeding: the league is already built when the tournament's pools fail.
+    monkeypatch.setattr("league.demo.pools.set_pool_count", Mock(side_effect=RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        signup_admin("Grader Club", "g@example.com", PASSWORD)
+    assert not Event.objects.exists() and not Player.objects.exists()
+    assert not Organization.objects.exists() and not User.objects.exists()
+
+
+def test_lost_race_for_email_still_offers_log_in(client, monkeypatch):
+    from accounts.signup import EXISTING_ACCOUNT
+
+    monkeypatch.setattr("accounts.views.signup_admin", Mock(side_effect=SignupError(EXISTING_ACCOUNT)))
+    html = _post(client, role="admin", club_name="New", email="g@example.com").content.decode()
+    assert "You already have an account." in html and "Log in</a> instead." in html
+
+
+def test_player_option_says_it_joins_the_demo_club(client):
+    assert "joins the demo club" in client.get("/signup/").content.decode()
+    org = Organization.objects.create(name="Club A")
+    assert "joins the demo club" not in client.get(f"/join/{org.join_code}/").content.decode()
